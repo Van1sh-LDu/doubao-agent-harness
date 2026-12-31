@@ -1,0 +1,61 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# PyInstaller / build outputs
+build/
+dist/
+*.spec
+*.exe
+*.pdb
+
+# Secrets and local configuration
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets*.json
+credentials*.json
+token*.json
+host_targets.json
+skill_router.json
+
+# Runtime data (local only)
+side_queue.json
+side_queue.json.*
+side_context.json
+side_replies.json
+side_replies_echo.json
+side_feed.json
+side_feed_cursor.json
+side_cli_pending.json
+side_target.json
+history.json
+harness.db
+harness.db-*
+agent_contexts/
+side_live/
+side_drop_cache/
+attachments/
+
+# Local backups, logs and editor files
+backup_*/
+*.log
+*.tmp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+node_modules/

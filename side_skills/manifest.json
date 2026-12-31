@@ -1,0 +1,1815 @@
+{
+  "schema": 1,
+  "count": 257,
+  "groups": {
+    "potato": 60,
+    "matt": 39,
+    "addy": 26,
+    "superpowers": 15,
+    "ponytail": 7,
+    "data": 21,
+    "video": 27,
+    "uiux": 62
+  },
+  "skills": [
+    {
+      "id": "potato:poteto-mode",
+      "name": "poteto-mode",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\poteto-mode\\SKILL.md"
+    },
+    {
+      "id": "potato:poteto-help",
+      "name": "poteto-help",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\poteto-help\\SKILL.md"
+    },
+    {
+      "id": "potato:setup-pstack",
+      "name": "setup-pstack",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\setup-pstack\\SKILL.md"
+    },
+    {
+      "id": "potato:sharpen",
+      "name": "sharpen",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\sharpen\\SKILL.md"
+    },
+    {
+      "id": "potato:in-your-own-words",
+      "name": "in-your-own-words",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\in-your-own-words\\SKILL.md"
+    },
+    {
+      "id": "potato:reframe",
+      "name": "reframe",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\reframe\\SKILL.md"
+    },
+    {
+      "id": "potato:interrogate",
+      "name": "interrogate",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\interrogate\\SKILL.md"
+    },
+    {
+      "id": "potato:show-me-your-work",
+      "name": "show-me-your-work",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\show-me-your-work\\SKILL.md"
+    },
+    {
+      "id": "potato:reflect",
+      "name": "reflect",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\reflect\\SKILL.md"
+    },
+    {
+      "id": "potato:correct",
+      "name": "correct",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\correct\\SKILL.md"
+    },
+    {
+      "id": "potato:why",
+      "name": "why",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\why\\SKILL.md"
+    },
+    {
+      "id": "potato:how",
+      "name": "how",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\how\\SKILL.md"
+    },
+    {
+      "id": "potato:architect",
+      "name": "architect",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\architect\\SKILL.md"
+    },
+    {
+      "id": "potato:arena",
+      "name": "arena",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\arena\\SKILL.md"
+    },
+    {
+      "id": "potato:automate-me",
+      "name": "automate-me",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\automate-me\\SKILL.md"
+    },
+    {
+      "id": "potato:benchmark-checklist",
+      "name": "benchmark-checklist",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\benchmark-checklist\\SKILL.md"
+    },
+    {
+      "id": "potato:blast-radius",
+      "name": "blast-radius",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\blast-radius\\SKILL.md"
+    },
+    {
+      "id": "potato:bro",
+      "name": "bro",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\bro\\SKILL.md"
+    },
+    {
+      "id": "potato:create-formal-verification-skill",
+      "name": "create-formal-verification-skill",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\create-formal-verification-skill\\SKILL.md"
+    },
+    {
+      "id": "potato:create-verification-skill",
+      "name": "create-verification-skill",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\create-verification-skill\\SKILL.md"
+    },
+    {
+      "id": "potato:figure-it-out",
+      "name": "figure-it-out",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\figure-it-out\\SKILL.md"
+    },
+    {
+      "id": "potato:ketchup",
+      "name": "ketchup",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\ketchup\\SKILL.md"
+    },
+    {
+      "id": "potato:ketchup-video",
+      "name": "ketchup-video",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\ketchup-video\\SKILL.md"
+    },
+    {
+      "id": "potato:maintain-formal-verification-skill",
+      "name": "maintain-formal-verification-skill",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\maintain-formal-verification-skill\\SKILL.md"
+    },
+    {
+      "id": "potato:maintain-verification-skill",
+      "name": "maintain-verification-skill",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\maintain-verification-skill\\SKILL.md"
+    },
+    {
+      "id": "potato:make-bot-ui",
+      "name": "make-bot-ui",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\make-bot-ui\\SKILL.md"
+    },
+    {
+      "id": "potato:no-comments",
+      "name": "no-comments",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\no-comments\\SKILL.md"
+    },
+    {
+      "id": "potato:no-prose",
+      "name": "no-prose",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\no-prose\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-attack-the-premise",
+      "name": "principle-attack-the-premise",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-attack-the-premise\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-boundary-discipline",
+      "name": "principle-boundary-discipline",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-boundary-discipline\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-build-the-lever",
+      "name": "principle-build-the-lever",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-build-the-lever\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-encode-lessons-in-structure",
+      "name": "principle-encode-lessons-in-structure",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-encode-lessons-in-structure\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-exhaust-the-design-space",
+      "name": "principle-exhaust-the-design-space",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-exhaust-the-design-space\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-experience-first",
+      "name": "principle-experience-first",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-experience-first\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-explain-the-number",
+      "name": "principle-explain-the-number",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-explain-the-number\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-fix-root-causes",
+      "name": "principle-fix-root-causes",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-fix-root-causes\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-foundational-thinking",
+      "name": "principle-foundational-thinking",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-foundational-thinking\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-guard-the-context-window",
+      "name": "principle-guard-the-context-window",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-guard-the-context-window\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-laziness-protocol",
+      "name": "principle-laziness-protocol",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-laziness-protocol\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-make-operations-idempotent",
+      "name": "principle-make-operations-idempotent",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-make-operations-idempotent\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-migrate-callers-then-delete-legacy-apis",
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-migrate-callers-then-delete-legacy-apis\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-minimize-reader-load",
+      "name": "principle-minimize-reader-load",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-minimize-reader-load\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-model-the-domain",
+      "name": "principle-model-the-domain",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-model-the-domain\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-never-block-on-the-human",
+      "name": "principle-never-block-on-the-human",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-never-block-on-the-human\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-outcome-oriented-execution",
+      "name": "principle-outcome-oriented-execution",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-outcome-oriented-execution\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-prove-it-works",
+      "name": "principle-prove-it-works",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-prove-it-works\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-redesign-from-first-principles",
+      "name": "principle-redesign-from-first-principles",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-redesign-from-first-principles\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-separate-before-serializing-shared-state",
+      "name": "principle-separate-before-serializing-shared-state",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-separate-before-serializing-shared-state\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-sequence-verifiable-units",
+      "name": "principle-sequence-verifiable-units",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-sequence-verifiable-units\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-subtract-before-you-add",
+      "name": "principle-subtract-before-you-add",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-subtract-before-you-add\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-test-behavior-not-implementation",
+      "name": "principle-test-behavior-not-implementation",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-test-behavior-not-implementation\\SKILL.md"
+    },
+    {
+      "id": "potato:principle-type-system-discipline",
+      "name": "principle-type-system-discipline",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\principle-type-system-discipline\\SKILL.md"
+    },
+    {
+      "id": "potato:recall",
+      "name": "recall",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\recall\\SKILL.md"
+    },
+    {
+      "id": "potato:statechart",
+      "name": "statechart",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\statechart\\SKILL.md"
+    },
+    {
+      "id": "potato:swarm",
+      "name": "swarm",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\swarm\\SKILL.md"
+    },
+    {
+      "id": "potato:tdd",
+      "name": "tdd",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\tdd\\SKILL.md"
+    },
+    {
+      "id": "potato:teach",
+      "name": "teach",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\teach\\SKILL.md"
+    },
+    {
+      "id": "potato:technical-writing",
+      "name": "technical-writing",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\technical-writing\\SKILL.md"
+    },
+    {
+      "id": "potato:typescript-best-practices",
+      "name": "typescript-best-practices",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\typescript-best-practices\\SKILL.md"
+    },
+    {
+      "id": "potato:unslop",
+      "name": "unslop",
+      "group": "potato",
+      "group_label": "Potato",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\potato\\unslop\\SKILL.md"
+    },
+    {
+      "id": "matt:ask-matt",
+      "name": "ask-matt",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\ask-matt\\SKILL.md"
+    },
+    {
+      "id": "matt:setup-matt-pocock-skills",
+      "name": "setup-matt-pocock-skills",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\setup-matt-pocock-skills\\SKILL.md"
+    },
+    {
+      "id": "matt:grill-me",
+      "name": "grill-me",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\grill-me\\SKILL.md"
+    },
+    {
+      "id": "matt:grill-with-docs",
+      "name": "grill-with-docs",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\grill-with-docs\\SKILL.md"
+    },
+    {
+      "id": "matt:grilling",
+      "name": "grilling",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\grilling\\SKILL.md"
+    },
+    {
+      "id": "matt:to-spec",
+      "name": "to-spec",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\to-spec\\SKILL.md"
+    },
+    {
+      "id": "matt:to-tickets",
+      "name": "to-tickets",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\to-tickets\\SKILL.md"
+    },
+    {
+      "id": "matt:implement",
+      "name": "implement",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\implement\\SKILL.md"
+    },
+    {
+      "id": "matt:implement-spec",
+      "name": "implement-spec",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\implement-spec\\SKILL.md"
+    },
+    {
+      "id": "matt:code-review",
+      "name": "code-review",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\code-review\\SKILL.md"
+    },
+    {
+      "id": "matt:diagnosing-bugs",
+      "name": "diagnosing-bugs",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\diagnosing-bugs\\SKILL.md"
+    },
+    {
+      "id": "matt:tdd",
+      "name": "tdd",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\tdd\\SKILL.md"
+    },
+    {
+      "id": "matt:triage",
+      "name": "triage",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\triage\\SKILL.md"
+    },
+    {
+      "id": "matt:wayfinder",
+      "name": "wayfinder",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\wayfinder\\SKILL.md"
+    },
+    {
+      "id": "matt:claude-handoff",
+      "name": "claude-handoff",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\claude-handoff\\SKILL.md"
+    },
+    {
+      "id": "matt:codebase-design",
+      "name": "codebase-design",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\codebase-design\\SKILL.md"
+    },
+    {
+      "id": "matt:domain-modeling",
+      "name": "domain-modeling",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\domain-modeling\\SKILL.md"
+    },
+    {
+      "id": "matt:ea",
+      "name": "ea",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\ea\\SKILL.md"
+    },
+    {
+      "id": "matt:git-guardrails-claude-code",
+      "name": "git-guardrails-claude-code",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\git-guardrails-claude-code\\SKILL.md"
+    },
+    {
+      "id": "matt:handoff",
+      "name": "handoff",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\handoff\\SKILL.md"
+    },
+    {
+      "id": "matt:improve-codebase-architecture",
+      "name": "improve-codebase-architecture",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\improve-codebase-architecture\\SKILL.md"
+    },
+    {
+      "id": "matt:loop-me",
+      "name": "loop-me",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\loop-me\\SKILL.md"
+    },
+    {
+      "id": "matt:migrate-to-shoehorn",
+      "name": "migrate-to-shoehorn",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\migrate-to-shoehorn\\SKILL.md"
+    },
+    {
+      "id": "matt:perfect-docs",
+      "name": "perfect-docs",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\perfect-docs\\SKILL.md"
+    },
+    {
+      "id": "matt:pr",
+      "name": "pr",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\pr\\SKILL.md"
+    },
+    {
+      "id": "matt:prototype",
+      "name": "prototype",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\prototype\\SKILL.md"
+    },
+    {
+      "id": "matt:research",
+      "name": "research",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\research\\SKILL.md"
+    },
+    {
+      "id": "matt:retro",
+      "name": "retro",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\retro\\SKILL.md"
+    },
+    {
+      "id": "matt:scaffold-exercises",
+      "name": "scaffold-exercises",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\scaffold-exercises\\SKILL.md"
+    },
+    {
+      "id": "matt:setup-ts-deep-modules",
+      "name": "setup-ts-deep-modules",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\setup-ts-deep-modules\\SKILL.md"
+    },
+    {
+      "id": "matt:software-factory",
+      "name": "software-factory",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\software-factory\\SKILL.md"
+    },
+    {
+      "id": "matt:teach",
+      "name": "teach",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\teach\\SKILL.md"
+    },
+    {
+      "id": "matt:to-questionnaire",
+      "name": "to-questionnaire",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\to-questionnaire\\SKILL.md"
+    },
+    {
+      "id": "matt:wait-what",
+      "name": "wait-what",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\wait-what\\SKILL.md"
+    },
+    {
+      "id": "matt:wizard",
+      "name": "wizard",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\wizard\\SKILL.md"
+    },
+    {
+      "id": "matt:writing-beats",
+      "name": "writing-beats",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\writing-beats\\SKILL.md"
+    },
+    {
+      "id": "matt:writing-for-agents",
+      "name": "writing-for-agents",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\writing-for-agents\\SKILL.md"
+    },
+    {
+      "id": "matt:writing-fragments",
+      "name": "writing-fragments",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\writing-fragments\\SKILL.md"
+    },
+    {
+      "id": "matt:writing-shape",
+      "name": "writing-shape",
+      "group": "matt",
+      "group_label": "Matt Pocock",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\matt\\writing-shape\\SKILL.md"
+    },
+    {
+      "id": "addy:using-agent-skills",
+      "name": "using-agent-skills",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\using-agent-skills\\SKILL.md"
+    },
+    {
+      "id": "addy:idea-refine",
+      "name": "idea-refine",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\idea-refine\\SKILL.md"
+    },
+    {
+      "id": "addy:spec-driven-development",
+      "name": "spec-driven-development",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\spec-driven-development\\SKILL.md"
+    },
+    {
+      "id": "addy:planning-and-task-breakdown",
+      "name": "planning-and-task-breakdown",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\planning-and-task-breakdown\\SKILL.md"
+    },
+    {
+      "id": "addy:incremental-implementation",
+      "name": "incremental-implementation",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\incremental-implementation\\SKILL.md"
+    },
+    {
+      "id": "addy:code-review-and-quality",
+      "name": "code-review-and-quality",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\code-review-and-quality\\SKILL.md"
+    },
+    {
+      "id": "addy:debugging-and-error-recovery",
+      "name": "debugging-and-error-recovery",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\debugging-and-error-recovery\\SKILL.md"
+    },
+    {
+      "id": "addy:test-driven-development",
+      "name": "test-driven-development",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\test-driven-development\\SKILL.md"
+    },
+    {
+      "id": "addy:code-simplification",
+      "name": "code-simplification",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\code-simplification\\SKILL.md"
+    },
+    {
+      "id": "addy:security-and-hardening",
+      "name": "security-and-hardening",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\security-and-hardening\\SKILL.md"
+    },
+    {
+      "id": "addy:performance-optimization",
+      "name": "performance-optimization",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\performance-optimization\\SKILL.md"
+    },
+    {
+      "id": "addy:browser-testing-with-devtools",
+      "name": "browser-testing-with-devtools",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\browser-testing-with-devtools\\SKILL.md"
+    },
+    {
+      "id": "addy:accessibility-engineering",
+      "name": "accessibility-engineering",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\accessibility-engineering\\SKILL.md"
+    },
+    {
+      "id": "addy:api-and-interface-design",
+      "name": "api-and-interface-design",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\api-and-interface-design\\SKILL.md"
+    },
+    {
+      "id": "addy:ci-cd-and-automation",
+      "name": "ci-cd-and-automation",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\ci-cd-and-automation\\SKILL.md"
+    },
+    {
+      "id": "addy:constraint-driven-development",
+      "name": "constraint-driven-development",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\constraint-driven-development\\SKILL.md"
+    },
+    {
+      "id": "addy:context-engineering",
+      "name": "context-engineering",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\context-engineering\\SKILL.md"
+    },
+    {
+      "id": "addy:deprecation-and-migration",
+      "name": "deprecation-and-migration",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\deprecation-and-migration\\SKILL.md"
+    },
+    {
+      "id": "addy:documentation-and-adrs",
+      "name": "documentation-and-adrs",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\documentation-and-adrs\\SKILL.md"
+    },
+    {
+      "id": "addy:doubt-driven-development",
+      "name": "doubt-driven-development",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\doubt-driven-development\\SKILL.md"
+    },
+    {
+      "id": "addy:frontend-ui-engineering",
+      "name": "frontend-ui-engineering",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\frontend-ui-engineering\\SKILL.md"
+    },
+    {
+      "id": "addy:git-workflow-and-versioning",
+      "name": "git-workflow-and-versioning",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\git-workflow-and-versioning\\SKILL.md"
+    },
+    {
+      "id": "addy:interview-me",
+      "name": "interview-me",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\interview-me\\SKILL.md"
+    },
+    {
+      "id": "addy:observability-and-instrumentation",
+      "name": "observability-and-instrumentation",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\observability-and-instrumentation\\SKILL.md"
+    },
+    {
+      "id": "addy:shipping-and-launch",
+      "name": "shipping-and-launch",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\shipping-and-launch\\SKILL.md"
+    },
+    {
+      "id": "addy:source-driven-development",
+      "name": "source-driven-development",
+      "group": "addy",
+      "group_label": "Addy Osmani",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\addy\\source-driven-development\\SKILL.md"
+    },
+    {
+      "id": "superpowers:using-superpowers",
+      "name": "using-superpowers",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\using-superpowers\\SKILL.md"
+    },
+    {
+      "id": "superpowers:brainstorming",
+      "name": "brainstorming",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\brainstorming\\SKILL.md"
+    },
+    {
+      "id": "superpowers:writing-plans",
+      "name": "writing-plans",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\writing-plans\\SKILL.md"
+    },
+    {
+      "id": "superpowers:executing-plans",
+      "name": "executing-plans",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\executing-plans\\SKILL.md"
+    },
+    {
+      "id": "superpowers:systematic-debugging",
+      "name": "systematic-debugging",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\systematic-debugging\\SKILL.md"
+    },
+    {
+      "id": "superpowers:test-driven-development",
+      "name": "test-driven-development",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\test-driven-development\\SKILL.md"
+    },
+    {
+      "id": "superpowers:requesting-code-review",
+      "name": "requesting-code-review",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\requesting-code-review\\SKILL.md"
+    },
+    {
+      "id": "superpowers:verification-before-completion",
+      "name": "verification-before-completion",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\verification-before-completion\\SKILL.md"
+    },
+    {
+      "id": "superpowers:subagent-driven-development",
+      "name": "subagent-driven-development",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\subagent-driven-development\\SKILL.md"
+    },
+    {
+      "id": "superpowers:diagnosing-superpowers",
+      "name": "diagnosing-superpowers",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\diagnosing-superpowers\\SKILL.md"
+    },
+    {
+      "id": "superpowers:dispatching-parallel-agents",
+      "name": "dispatching-parallel-agents",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\dispatching-parallel-agents\\SKILL.md"
+    },
+    {
+      "id": "superpowers:finishing-a-development-branch",
+      "name": "finishing-a-development-branch",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\finishing-a-development-branch\\SKILL.md"
+    },
+    {
+      "id": "superpowers:receiving-code-review",
+      "name": "receiving-code-review",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\receiving-code-review\\SKILL.md"
+    },
+    {
+      "id": "superpowers:using-git-worktrees",
+      "name": "using-git-worktrees",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\using-git-worktrees\\SKILL.md"
+    },
+    {
+      "id": "superpowers:writing-skills",
+      "name": "writing-skills",
+      "group": "superpowers",
+      "group_label": "Superpowers",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\superpowers\\writing-skills\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail",
+      "name": "ponytail",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-audit",
+      "name": "ponytail-audit",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-audit\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-review",
+      "name": "ponytail-review",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-review\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-debt",
+      "name": "ponytail-debt",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-debt\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-task-to-pr",
+      "name": "ponytail-task-to-pr",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-task-to-pr\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-gain",
+      "name": "ponytail-gain",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-gain\\SKILL.md"
+    },
+    {
+      "id": "ponytail:ponytail-help",
+      "name": "ponytail-help",
+      "group": "ponytail",
+      "group_label": "Ponytail",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\ponytail\\ponytail-help\\SKILL.md"
+    },
+    {
+      "id": "data:programmatic-eda",
+      "name": "programmatic-eda",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\programmatic-eda\\SKILL.md"
+    },
+    {
+      "id": "data:exploratory-data-analysis",
+      "name": "exploratory-data-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\exploratory-data-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:data-quality-audit",
+      "name": "data-quality-audit",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\data-quality-audit\\SKILL.md"
+    },
+    {
+      "id": "data:statistical-analysis",
+      "name": "statistical-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\statistical-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:sql-review",
+      "name": "sql-review",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\sql-review\\SKILL.md"
+    },
+    {
+      "id": "data:business-metrics-calculator",
+      "name": "business-metrics-calculator",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\business-metrics-calculator\\SKILL.md"
+    },
+    {
+      "id": "data:metric-movement-explainer",
+      "name": "metric-movement-explainer",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\metric-movement-explainer\\SKILL.md"
+    },
+    {
+      "id": "data:funnel-analysis",
+      "name": "funnel-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\funnel-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:cohort-analysis",
+      "name": "cohort-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\cohort-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:ab-test-analysis",
+      "name": "ab-test-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\ab-test-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:experiment-design",
+      "name": "experiment-design",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\experiment-design\\SKILL.md"
+    },
+    {
+      "id": "data:segmentation-analysis",
+      "name": "segmentation-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\segmentation-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:time-series-analysis",
+      "name": "time-series-analysis",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\time-series-analysis\\SKILL.md"
+    },
+    {
+      "id": "data:metric-reconciliation",
+      "name": "metric-reconciliation",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\metric-reconciliation\\SKILL.md"
+    },
+    {
+      "id": "data:visualization-builder",
+      "name": "visualization-builder",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\visualization-builder\\SKILL.md"
+    },
+    {
+      "id": "data:scientific-visualization",
+      "name": "scientific-visualization",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\scientific-visualization\\SKILL.md"
+    },
+    {
+      "id": "data:dashboard-specification",
+      "name": "dashboard-specification",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\dashboard-specification\\SKILL.md"
+    },
+    {
+      "id": "data:data-storytelling",
+      "name": "data-storytelling",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\data-storytelling\\SKILL.md"
+    },
+    {
+      "id": "data:analysis-qa",
+      "name": "analysis-qa",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\analysis-qa\\SKILL.md"
+    },
+    {
+      "id": "data:analysis-planning",
+      "name": "analysis-planning",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\analysis-planning\\SKILL.md"
+    },
+    {
+      "id": "data:recurring-report",
+      "name": "recurring-report",
+      "group": "data",
+      "group_label": "数据分析",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\data\\recurring-report\\SKILL.md"
+    },
+    {
+      "id": "video:ffmpeg-skill",
+      "name": "ffmpeg-skill",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\ffmpeg-skill\\SKILL.md"
+    },
+    {
+      "id": "video:video-editing-router",
+      "name": "video-editing-router",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\video-editing-router\\SKILL.md"
+    },
+    {
+      "id": "video:video-planning",
+      "name": "video-planning",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\video-planning\\SKILL.md"
+    },
+    {
+      "id": "video:ffmpeg-essentials",
+      "name": "ffmpeg-essentials",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\ffmpeg-essentials\\SKILL.md"
+    },
+    {
+      "id": "video:captions-subtitles",
+      "name": "captions-subtitles",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\captions-subtitles\\SKILL.md"
+    },
+    {
+      "id": "video:voiceover-tts",
+      "name": "voiceover-tts",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\voiceover-tts\\SKILL.md"
+    },
+    {
+      "id": "video:audio-mixing",
+      "name": "audio-mixing",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\audio-mixing\\SKILL.md"
+    },
+    {
+      "id": "video:vertical-shorts",
+      "name": "vertical-shorts",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\vertical-shorts\\SKILL.md"
+    },
+    {
+      "id": "video:platform-export",
+      "name": "platform-export",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\platform-export\\SKILL.md"
+    },
+    {
+      "id": "video:motion-design-craft",
+      "name": "motion-design-craft",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\motion-design-craft\\SKILL.md"
+    },
+    {
+      "id": "video:video-qa",
+      "name": "video-qa",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\video-qa\\SKILL.md"
+    },
+    {
+      "id": "video:remotion-programmatic-video",
+      "name": "remotion-programmatic-video",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\remotion-programmatic-video\\SKILL.md"
+    },
+    {
+      "id": "video:hyperframes-html-video",
+      "name": "hyperframes-html-video",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\hyperframes-html-video\\SKILL.md"
+    },
+    {
+      "id": "video:moviepy-python-video",
+      "name": "moviepy-python-video",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\moviepy-python-video\\SKILL.md"
+    },
+    {
+      "id": "video:manim-technical-animation",
+      "name": "manim-technical-animation",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\manim-technical-animation\\SKILL.md"
+    },
+    {
+      "id": "video:threejs-video-scenes",
+      "name": "threejs-video-scenes",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\threejs-video-scenes\\SKILL.md"
+    },
+    {
+      "id": "video:motion-canvas-video",
+      "name": "motion-canvas-video",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\motion-canvas-video\\SKILL.md"
+    },
+    {
+      "id": "video:thumbnails",
+      "name": "thumbnails",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\thumbnails\\SKILL.md"
+    },
+    {
+      "id": "video:screen-recording-demos",
+      "name": "screen-recording-demos",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\screen-recording-demos\\SKILL.md"
+    },
+    {
+      "id": "video:desktop-video-editing",
+      "name": "desktop-video-editing",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\desktop-video-editing\\SKILL.md"
+    },
+    {
+      "id": "video:video-footage-sourcing",
+      "name": "video-footage-sourcing",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\video-footage-sourcing\\SKILL.md"
+    },
+    {
+      "id": "video:rembg-background-cutouts",
+      "name": "rembg-background-cutouts",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\rembg-background-cutouts\\SKILL.md"
+    },
+    {
+      "id": "video:comfyui-ai-video",
+      "name": "comfyui-ai-video",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\comfyui-ai-video\\SKILL.md"
+    },
+    {
+      "id": "video:blender-video-production",
+      "name": "blender-video-production",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\blender-video-production\\SKILL.md"
+    },
+    {
+      "id": "video:demucs-stem-separation",
+      "name": "demucs-stem-separation",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\demucs-stem-separation\\SKILL.md"
+    },
+    {
+      "id": "video:audiocraft-audio-generation",
+      "name": "audiocraft-audio-generation",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\audiocraft-audio-generation\\SKILL.md"
+    },
+    {
+      "id": "video:tonejs-programmatic-audio",
+      "name": "tonejs-programmatic-audio",
+      "group": "video",
+      "group_label": "视频制作",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\video\\tonejs-programmatic-audio\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-ui-design",
+      "name": "doubao-ui-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-ui-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:impeccable",
+      "name": "impeccable",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\impeccable\\SKILL.md"
+    },
+    {
+      "id": "uiux:liquid-glass",
+      "name": "liquid-glass",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\liquid-glass\\SKILL.md"
+    },
+    {
+      "id": "uiux:apple-design",
+      "name": "apple-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\apple-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:emil-design-eng",
+      "name": "emil-design-eng",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\emil-design-eng\\SKILL.md"
+    },
+    {
+      "id": "uiux:ui-ux-pro-max",
+      "name": "ui-ux-pro-max",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\ui-ux-pro-max\\SKILL.md"
+    },
+    {
+      "id": "uiux:design-system",
+      "name": "design-system",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\design-system\\SKILL.md"
+    },
+    {
+      "id": "uiux:design",
+      "name": "design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\design\\SKILL.md"
+    },
+    {
+      "id": "uiux:ui-styling",
+      "name": "ui-styling",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\ui-styling\\SKILL.md"
+    },
+    {
+      "id": "uiux:brand",
+      "name": "brand",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\brand\\SKILL.md"
+    },
+    {
+      "id": "uiux:hallmark",
+      "name": "hallmark",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\hallmark\\SKILL.md"
+    },
+    {
+      "id": "uiux:unslop",
+      "name": "unslop",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\unslop\\SKILL.md"
+    },
+    {
+      "id": "uiux:awesome-design-md",
+      "name": "awesome-design-md",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\awesome-design-md\\SKILL.md"
+    },
+    {
+      "id": "uiux:google-design-md",
+      "name": "google-design-md",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\google-design-md\\SKILL.md"
+    },
+    {
+      "id": "uiux:design-md",
+      "name": "design-md",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\design-md\\SKILL.md"
+    },
+    {
+      "id": "uiux:extract-design-md",
+      "name": "stitch::extract-design-md",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\extract-design-md\\SKILL.md"
+    },
+    {
+      "id": "uiux:taste-design",
+      "name": "taste-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\taste-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:ui-prototype",
+      "name": "ui-prototype",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\ui-prototype\\SKILL.md"
+    },
+    {
+      "id": "uiux:vurkis-change-audit",
+      "name": "vurkis-change-audit",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\vurkis-change-audit\\SKILL.md"
+    },
+    {
+      "id": "uiux:break-ui",
+      "name": "break-ui",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\break-ui\\SKILL.md"
+    },
+    {
+      "id": "uiux:fix-layout-shift",
+      "name": "fix-layout-shift",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\fix-layout-shift\\SKILL.md"
+    },
+    {
+      "id": "uiux:gestures",
+      "name": "gestures",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\gestures\\SKILL.md"
+    },
+    {
+      "id": "uiux:learn-taste",
+      "name": "learn-taste",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\learn-taste\\SKILL.md"
+    },
+    {
+      "id": "uiux:mobile-native",
+      "name": "mobile-native",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\mobile-native\\SKILL.md"
+    },
+    {
+      "id": "uiux:pick-ui-library",
+      "name": "pick-ui-library",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\pick-ui-library\\SKILL.md"
+    },
+    {
+      "id": "uiux:modern-web-guidance",
+      "name": "modern-web-guidance",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\modern-web-guidance\\SKILL.md"
+    },
+    {
+      "id": "uiux:shadcn-ui",
+      "name": "shadcn-ui",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\shadcn-ui\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-coding-develop-frontend-features",
+      "name": "doubao-coding-develop-frontend-features",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-coding-develop-frontend-features\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-visualization",
+      "name": "doubao-visualization",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-visualization\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-rta-visualization",
+      "name": "doubao-rta-visualization",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-rta-visualization\\SKILL.md"
+    },
+    {
+      "id": "uiux:html",
+      "name": "html",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\html\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-creative-design",
+      "name": "doubao-creative-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-creative-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:doubao-visual-creative",
+      "name": "doubao-visual-creative",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\doubao-visual-creative\\SKILL.md"
+    },
+    {
+      "id": "uiux:animate",
+      "name": "animate",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\animate\\SKILL.md"
+    },
+    {
+      "id": "uiux:animation-performance",
+      "name": "animation-performance",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\animation-performance\\SKILL.md"
+    },
+    {
+      "id": "uiux:improve-animations",
+      "name": "improve-animations",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\improve-animations\\SKILL.md"
+    },
+    {
+      "id": "uiux:review-animations",
+      "name": "review-animations",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\review-animations\\SKILL.md"
+    },
+    {
+      "id": "uiux:interrupt-ui",
+      "name": "interrupt-ui",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\interrupt-ui\\SKILL.md"
+    },
+    {
+      "id": "uiux:remove-animations",
+      "name": "remove-animations",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\remove-animations\\SKILL.md"
+    },
+    {
+      "id": "uiux:find-animation-opportunities",
+      "name": "find-animation-opportunities",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\find-animation-opportunities\\SKILL.md"
+    },
+    {
+      "id": "uiux:animation-vocabulary",
+      "name": "animation-vocabulary",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\animation-vocabulary\\SKILL.md"
+    },
+    {
+      "id": "uiux:choreograph",
+      "name": "choreograph",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\choreograph\\SKILL.md"
+    },
+    {
+      "id": "uiux:animate-expo",
+      "name": "animate-expo",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\animate-expo\\SKILL.md"
+    },
+    {
+      "id": "uiux:banner-design",
+      "name": "banner-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\banner-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:slides",
+      "name": "slides",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\slides\\SKILL.md"
+    },
+    {
+      "id": "uiux:ask-sonner",
+      "name": "ask-sonner",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\ask-sonner\\SKILL.md"
+    },
+    {
+      "id": "uiux:a11y-debugging",
+      "name": "a11y-debugging",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\a11y-debugging\\SKILL.md"
+    },
+    {
+      "id": "uiux:debug-optimize-lcp",
+      "name": "debug-optimize-lcp",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\debug-optimize-lcp\\SKILL.md"
+    },
+    {
+      "id": "uiux:inspect-in-devtools",
+      "name": "inspect-in-devtools",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\inspect-in-devtools\\SKILL.md"
+    },
+    {
+      "id": "uiux:gemini-frontend-design",
+      "name": "gemini-frontend-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\gemini-frontend-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:generate-design",
+      "name": "stitch::generate-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\generate-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:code-to-design",
+      "name": "stitch::code-to-design",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\code-to-design\\SKILL.md"
+    },
+    {
+      "id": "uiux:manage-design-system",
+      "name": "stitch::manage-design-system",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\manage-design-system\\SKILL.md"
+    },
+    {
+      "id": "uiux:extract-static-html",
+      "name": "stitch::extract-static-html",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\extract-static-html\\SKILL.md"
+    },
+    {
+      "id": "uiux:nano-banana-parallax",
+      "name": "nano-banana-parallax",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\nano-banana-parallax\\SKILL.md"
+    },
+    {
+      "id": "uiux:react-components",
+      "name": "stitch::react-components",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\react-components\\SKILL.md"
+    },
+    {
+      "id": "uiux:react-native",
+      "name": "stitch::react-native",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\react-native\\SKILL.md"
+    },
+    {
+      "id": "uiux:react-vite-dashboard",
+      "name": "react-vite-dashboard",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\react-vite-dashboard\\SKILL.md"
+    },
+    {
+      "id": "uiux:site-md",
+      "name": "site-md",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\site-md\\SKILL.md"
+    },
+    {
+      "id": "uiux:stitch-loop",
+      "name": "stitch-loop",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\stitch-loop\\SKILL.md"
+    },
+    {
+      "id": "uiux:upload-to-stitch",
+      "name": "stitch::upload-to-stitch",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\upload-to-stitch\\SKILL.md"
+    },
+    {
+      "id": "uiux:enhance-prompt",
+      "name": "enhance-prompt",
+      "group": "uiux",
+      "group_label": "UI 设计",
+      "path": "C:\\Users\\Administrator\\Doubao\\chats\\2026-12-30\\new-chat-51\\side_skills\\uiux\\enhance-prompt\\SKILL.md"
+    }
+  ]
+}

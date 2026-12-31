@@ -75,6 +75,8 @@ AGENT_POLL_NAME = "side_agent_poll.py"
 AGENT_POLL_EXE_NAME = "side_agent_poll.exe"
 APP_ICON_NAME = "app_icon.ico"
 LIVE_TIMEOUT = 600
+LIVE_LOG_NAME = "side_live_listener.log"
+LIVE_CHECK_SEC = 1.0
 MUTEX_PREFIX = "Local\\Doubao_SidePanel_"
 CONFIG_VERSION = 5            # v5：正式桌面工作台（左侧导航 + 多页面），旧窄侧窗尺寸配置作废
 DOUBAO_EXE_PREFIX = "doubao"   # 电脑版豆包客户端进程名 Doubao.exe
@@ -426,6 +428,17 @@ def _context_key(entry: dict) -> str:
         return "id:" + aid
     name = str(entry.get("agent") or "").strip()
     return "name:" + (name or "anon")
+
+
+def _context_freshness(entry: dict) -> float:
+    """选活跃目标用真实 workspace 活跃时间，避免监听心跳把旧会话永久排到最前。"""
+    pm = entry.get("_probe_mtime")
+    if isinstance(pm, (int, float)) and not isinstance(pm, bool):
+        return float(pm)
+    hb = entry.get("_hb")
+    if isinstance(hb, (int, float)) and not isinstance(hb, bool):
+        return float(hb)
+    return 0.0
 
 
 def queue_item_matches_bound(item, bound: dict) -> bool:
@@ -849,7 +862,7 @@ def discover_session_agents(now: float | None = None, known_entries: list[dict] 
                 _save_persisted_title(thread, conv)
             req = _read_latest_requirement(assign) if assign.is_file() else ""
             task = req or str(known_e.get("task") or "").strip() or "当前对话运行中任务（自动识别）"
-            status = "running" if age <= CONTEXT_TTL else "idle"
+            status = "running" if age <= SESSION_ACTIVE_WINDOW else "idle"
             out.append({
                 "agent": name,
                 "agent_id": aid,
@@ -858,6 +871,7 @@ def discover_session_agents(now: float | None = None, known_entries: list[dict] 
                 "task": task,
                 "status": status,
                 "heartbeat": latest,
+                "_probe_mtime": latest,
                 "_discovered": True,
                 "_ctx_path": "",
                 "_source": "session_workspace",
@@ -894,7 +908,8 @@ def pick_context_for_title(entries: list[dict], title: str | None,
     def score(e):
         age = e.get("_age")
         fresh = isinstance(age, (int, float)) and age <= ttl
-        return (1 if fresh else 0, 1 if _context_phase(e) == "active" else 0, e.get("_hb", 0.0))
+        return (1 if fresh else 0, 1 if _context_phase(e) == "active" else 0,
+                _context_freshness(e), e.get("_hb", 0.0))
 
     return max(cands, key=score)
 
@@ -907,7 +922,9 @@ def pick_active_context(entries: list[dict], pointer: dict | None = None, ttl: i
     fresh = [e for e in entries if isinstance(e.get("_age"), (int, float)) and e["_age"] <= ttl]
 
     def newest(pool):
-        return max(pool, key=lambda e: (1 if _context_phase(e) == "active" else 0, e.get("_hb", 0.0)))
+        return max(pool, key=lambda e: (
+            1 if _context_phase(e) == "active" else 0, _context_freshness(e), e.get("_hb", 0.0)
+        ))
 
     target_id = str(pointer.get("active_agent_id") or "").strip()
     target_name = str(pointer.get("active_agent") or "").strip()
@@ -4369,6 +4386,14 @@ class SideQueueApp(tk.Tk):
         # 宿主 Harness：统一消息信封/幂等状态机/事件日志/Adapter 注册/技能清单
         self._host = hc.get_host(base_dir())
         self._host_ui_at = 0.0
+        # 后台常驻实时监听：随运行中上下文自动拉起、换目标自动重启、退出自动收尾
+        self._live_proc = None
+        self._live_target_sig = None
+        self._live_target_key = ""
+        self._live_ctx_rel = ""
+        self._live_started_at = 0.0
+        self._live_last_check = 0.0
+        self._live_error = ""
         # 只服务豆包电脑版：唯一宿主固定为 doubao-file，不读取/切换其他宿主
         self._host_id = "doubao-file"
         self._host_results = queue_mod.Queue()
@@ -5638,6 +5663,10 @@ class SideQueueApp(tk.Tk):
             self._voice.stop()
         except Exception:
             pass
+        try:
+            self._stop_live_listener()
+        except Exception:
+            pass
         if self._voice_tick_job is not None:
             try:
                 self.after_cancel(self._voice_tick_job)
@@ -5714,6 +5743,10 @@ class SideQueueApp(tk.Tk):
         if entry.get("auto_session"):
             entry["_auto_session"] = True
             probe = probe_session_activity(entry, now)
+            if probe:
+                entry["_probe_mtime"] = max(
+                    float(entry.get("_probe_mtime") or 0.0), float(probe.get("mtime") or 0.0)
+                )
             try:
                 entry_hb = float(entry.get("_hb") or entry.get("heartbeat") or 0.0)
             except (TypeError, ValueError):
@@ -5805,8 +5838,19 @@ class SideQueueApp(tk.Tk):
             if ctx is not None:
                 match_mode = "title"
             else:
-                ctx = pick_active_context(entries, pointer)
-                match_mode = "auto" if ctx is not None else "none"
+                # 窗口标题偶尔读取为空（切换/最小化瞬间）时保持上一个活跃目标，避免监听来回重启
+                prev_state = getattr(self, "_ctx_state", None)
+                prev_bound = prev_state.get("bound") if isinstance(prev_state, dict) else None
+                if prev_bound and not title:
+                    prev_key = _context_key(prev_bound)
+                    for entry in entries:
+                        if _context_key(entry) == prev_key and _context_phase(entry) == "active":
+                            ctx = entry
+                            match_mode = "auto"
+                            break
+                if ctx is None:
+                    ctx = pick_active_context(entries, pointer)
+                    match_mode = "auto" if ctx is not None else "none"
         age = ctx.get("_age") if ctx else None
         fresh = isinstance(age, (int, float)) and age <= CONTEXT_TTL
         bound = ctx or None  # 心跳过期也保留最近一次身份，不隐藏 Agent/线程/对话/任务
@@ -5823,29 +5867,85 @@ class SideQueueApp(tk.Tk):
         self._ctx_cache_at = time.time()
         return dict(result)
 
-    def _live_state(self) -> tuple[str, str]:
-        """读取 side_live/*.json 最新心跳，返回（短状态，详情）。"""
-        newest = 0.0
+    def _read_live_heartbeats(self) -> list[dict]:
+        """读取 side_live/*.json 心跳文件，按新鲜度从高到低返回。"""
+        out = []
+        now = time.time()
         try:
             live_dir = base_dir() / "side_live"
-            if live_dir.is_dir():
-                for p in live_dir.glob("*.json"):
-                    try:
-                        mt = p.stat().st_mtime
-                        if mt > newest:
-                            newest = mt
-                    except OSError:
-                        pass
+            if not live_dir.is_dir():
+                return out
+            for p in live_dir.glob("*.json"):
+                try:
+                    mt = p.stat().st_mtime
+                    obj = json.loads(p.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                hb = obj.get("heartbeat")
+                ts = float(hb) if isinstance(hb, (int, float)) and not isinstance(hb, bool) else mt
+                age = max(0.0, now - max(ts, mt))
+                item = dict(obj)
+                item["_path"] = str(p)
+                item["_age"] = age
+                out.append(item)
         except Exception:
-            newest = 0.0
-        if newest <= 0:
-            return "○ 监听未启动", "未发现 side_live 心跳文件"
-        age = max(0.0, time.time() - newest)
-        if age <= 2.5:
-            return "● LIVE", f"心跳 {age:.1f}s 前"
-        if age <= 8.0:
-            return f"● 心跳 {int(age)}s", f"心跳 {age:.1f}s 前"
-        return "○ 监听已离线", f"最后心跳 {int(age)}s 前"
+            return []
+        out.sort(key=lambda b: b.get("_age", 9999.0))
+        return out
+
+    def _live_heartbeat_matches(self, item, beats: list[dict] | None = None) -> bool:
+        """该待并入条目是否与当前活跃监听心跳匹配（用于时间线显示“正在并入…”）。"""
+        if not isinstance(item, dict):
+            return False
+        beats = beats if beats is not None else self._read_live_heartbeats()
+        target = str(item.get("target_key") or "").strip()
+        aid = str(item.get("agent_id") or "").strip()
+        thread = str(item.get("thread") or "").strip()
+        for b in beats or []:
+            if float(b.get("_age") or 9999.0) > 4.0:
+                continue
+            bkey = str(b.get("key") or "").strip()
+            if target and bkey and bkey == target:
+                return True
+            if aid and str(b.get("agent_id") or "").strip() == aid:
+                return True
+            if thread and str(b.get("thread") or "").strip() == thread:
+                return True
+        return False
+
+    def _live_state(self) -> tuple[str, str]:
+        """读取 side_live/*.json 最新心跳，返回（短状态，详情）。"""
+        beats = self._read_live_heartbeats()
+        proc_alive = False
+        try:
+            proc_alive = bool(self._live_proc is not None and self._live_proc.poll() is None)
+        except Exception:
+            proc_alive = False
+        chosen = None
+        key = str(getattr(self, "_live_target_key", "") or "")
+        for b in beats:
+            if key and str(b.get("key") or "") == key:
+                chosen = b
+                break
+        if chosen is None and beats:
+            chosen = beats[0]
+        if chosen is not None:
+            age = float(chosen.get("_age") or 0.0)
+            if age <= 2.5:
+                return "● LIVE", f"心跳 {age:.1f}s 前"
+            if age <= 8.0:
+                return "● 监听中", f"心跳 {age:.1f}s 前"
+        if proc_alive:
+            return "● 正在接入", "实时监听进程已启动，等待首个心跳"
+        try:
+            active = self._task_active_for_merge()
+        except Exception:
+            active = False
+        if active:
+            return "○ 接入中", "运行中上下文已绑定，正在拉起实时监听"
+        return "○ 空闲", "当前没有运行中的任务"
 
     def _update_ctx_live_label(self) -> None:
         lbl = getattr(self, "ctx_live_label", None)
@@ -5854,8 +5954,13 @@ class SideQueueApp(tk.Tk):
         try:
             text, detail = self._live_state()
         except Exception:
-            text, detail = "○ 监听未知", ""
-        fg = ACCENT if text == "● LIVE" else (AMBER if text.startswith("●") else TEXT_DIM)
+            text, detail = "○ 检测中", ""
+        if text == "● LIVE":
+            fg = ACCENT
+        elif text.startswith("●"):
+            fg = AMBER
+        else:
+            fg = TEXT_DIM
         sig = (text, fg, detail)
         if sig == getattr(self, "_ctx_live_sig", None):
             return
@@ -5865,6 +5970,174 @@ class SideQueueApp(tk.Tk):
             lbl.configure(text=text, fg=fg)
         except Exception:
             pass
+
+    def _listener_command(self) -> list[str] | None:
+        base = base_dir()
+        exe = base / AGENT_POLL_EXE_NAME
+        if exe.is_file():
+            return [str(exe)]
+        if getattr(sys, "frozen", False):
+            return None
+        py = base / AGENT_POLL_NAME
+        if py.is_file():
+            return [sys.executable, str(py)]
+        return None
+
+    def _kill_proc_tree(self, proc) -> None:
+        if proc is None:
+            return
+        try:
+            if proc.poll() is not None:
+                return
+        except Exception:
+            return
+        pid = getattr(proc, "pid", None)
+        if os.name == "nt" and pid:
+            try:
+                subprocess.run(
+                    ["taskkill", "/PID", str(pid), "/T", "/F"],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    creationflags=0x08000000, timeout=3,
+                )
+            except Exception:
+                pass
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=0.6)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+
+    def _stop_live_listener(self) -> None:
+        proc = getattr(self, "_live_proc", None)
+        self._live_proc = None
+        self._live_target_sig = None
+        self._live_target_key = ""
+        self._live_ctx_rel = ""
+        if proc is not None:
+            self._kill_proc_tree(proc)
+
+    def _retire_auto_context(self, rel: str) -> None:
+        """自动识别上下文超过活跃窗口后收回，避免旧监听把已结束会话一直标成运行中。"""
+        if not rel:
+            return
+        try:
+            base = base_dir().resolve()
+            path = (base / rel).resolve()
+            path.relative_to(base / AGENT_DIR_NAME)
+            if not path.name.startswith(AUTO_SESSION_PREFIX):
+                return
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(obj, dict):
+                return
+            obj["status"] = "idle"
+            obj["heartbeat"] = time.time()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        except Exception:
+            pass
+
+    def _sync_live_listener(self, force: bool = False) -> None:
+        """确保运行中上下文始终有常驻监听：目标变化自动切换，进程退出自动重启。"""
+        now = time.time()
+        if not force and (now - float(getattr(self, "_live_last_check", 0.0) or 0.0)) < LIVE_CHECK_SEC:
+            return
+        self._live_last_check = now
+        state = self._ctx_state or {}
+        bound = state.get("bound") or {}
+        try:
+            active = bool(bound) and self._task_active_for_merge()
+        except Exception:
+            active = False
+        if not active:
+            if getattr(self, "_live_proc", None) is not None:
+                self._stop_live_listener()
+            self._live_error = ""
+            return
+        key = _context_key(bound)
+        if bound.get("_auto_session") or bound.get("_discovered") or bound.get("auto_session"):
+            try:
+                probe = probe_session_activity(bound, now)
+            except Exception:
+                probe = None
+            if probe is not None and probe.get("age", 0.0) > SESSION_ACTIVE_WINDOW:
+                self._stop_live_listener()
+                safe = hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
+                self._retire_auto_context(f"{AGENT_DIR_NAME}/{AUTO_SESSION_PREFIX}{safe}.json")
+                self._invalidate_context_cache()
+                return
+        rel = self._ctx_rel_for_live(bound, key)
+        if not rel:
+            self._live_error = "无法写入实时监听上下文"
+            return
+        sig = (
+            rel, key, str(bound.get("agent_id") or ""), str(bound.get("thread") or ""),
+            str(bound.get("agent") or ""), str(bound.get("conversation") or ""),
+        )
+        proc = getattr(self, "_live_proc", None)
+        try:
+            proc_alive = bool(proc is not None and proc.poll() is None)
+        except Exception:
+            proc_alive = False
+        if proc_alive and sig == getattr(self, "_live_target_sig", None):
+            return
+        if proc is not None:
+            self._stop_live_listener()
+        last_sig = getattr(self, "_live_last_sig", None)
+        last_at = float(getattr(self, "_live_last_spawn_at", 0.0) or 0.0)
+        if sig == last_sig and (now - last_at) < 1.5:
+            return
+        base_cmd = self._listener_command()
+        if not base_cmd:
+            self._live_error = "未找到 side_agent_poll 监听程序"
+            return
+        cmd = list(base_cmd) + [
+            "--live", str(int(LIVE_TIMEOUT)),
+            "--context-file", rel,
+            "--parent-pid", str(os.getpid()),
+        ]
+        for flag, field in (
+            ("--agent-id", "agent_id"), ("--thread", "thread"),
+            ("--agent", "agent"), ("--conversation", "conversation"),
+        ):
+            val = str(bound.get(field) or "").strip()
+            if val:
+                cmd += [flag, val]
+        log_fp = None
+        try:
+            log_path = base_dir() / LIVE_LOG_NAME
+            log_path.parent.mkdir(parents=True, exist_ok=True)
+            log_fp = open(log_path, "a", encoding="utf-8", errors="replace", buffering=1)
+            kwargs = {
+                "stdout": log_fp, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL,
+                "cwd": str(base_dir()),
+            }
+            if os.name == "nt":
+                kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW
+            proc = subprocess.Popen(cmd, **kwargs)
+        except Exception as exc:
+            self._live_error = f"启动实时监听失败：{exc}"
+            self._live_proc = None
+            return
+        finally:
+            if log_fp is not None:
+                try:
+                    log_fp.close()
+                except Exception:
+                    pass
+        self._live_proc = proc
+        self._live_target_sig = sig
+        self._live_last_sig = sig
+        self._live_last_spawn_at = now
+        self._live_target_key = key
+        self._live_ctx_rel = rel
+        self._live_started_at = now
+        self._live_error = ""
 
     @staticmethod
     def _age_text(age) -> str:
@@ -6116,6 +6389,10 @@ class SideQueueApp(tk.Tk):
                 self.ctx_label.pack_configure(pady=(6, 6))
             self._show_ctx_progress(False)
         self._update_target_btn(state)
+        try:
+            self._sync_live_listener(force=False)
+        except Exception:
+            pass
 
     def _refresh_identify(self, _event=None):
         """按当前豆包工作对话重新匹配 Agent 上下文，并立即切换后台直插监听目标。"""
@@ -7907,7 +8184,12 @@ class SideQueueApp(tk.Tk):
         self._set_status(f"已清空列表 · 共 {total} 条")
 
     def _set_status(self, text: str, error: bool = False) -> None:
-        self.status.configure(text=text, fg=STOP_TEXT if error else TEXT_MUTED)
+        shown = str(text or "")
+        # 旧文案“未运行/监听未启动”会误导用户以为消息没有进入实时通道，统一改成实时通道语义
+        shown = shown.replace(" · 未运行，新任务启动后直接并入", " · 已进入实时通道，任务继续时直接并入")
+        shown = shown.replace("未运行", "实时通道待命")
+        shown = shown.replace("监听未启动", "监听接入中").replace("监听已离线", "监听重连中")
+        self.status.configure(text=shown, fg=STOP_TEXT if error else TEXT_MUTED)
 
     # ---------- 渲染
     @staticmethod
@@ -7963,6 +8245,7 @@ class SideQueueApp(tk.Tk):
         )
         filter_mode = str(getattr(self, "_timeline_filter", "all") or "all")
         entries = filter_timeline_entries(all_entries, filter_mode)
+        live_beats = self._read_live_heartbeats() if pending else []
         self.msg.configure(state="normal")
         self.msg.delete("1.0", "end")
         self._entry_ranges = []
@@ -7999,7 +8282,11 @@ class SideQueueApp(tk.Tk):
                     state_text, state_tag, content_tag = "正在并入…", "state_pending", "content"
                 elif state == "idlequeued":
                     kind_tag = f"tag_{kind}" if kind in TYPE_COLOR else "tag_other"
-                    state_text, state_tag, content_tag = "已写入 · 未运行", "state_queued", "content"
+                    if self._live_heartbeat_matches(item, live_beats):
+                        state_text, state_tag = "正在并入…", "state_pending"
+                    else:
+                        state_text, state_tag = "已投递 · 实时通道待命", "state_queued"
+                    content_tag = "content"
                 elif state == "sending":
                     kind_tag = f"tag_{kind}" if kind in TYPE_COLOR else "tag_other"
                     state_text, state_tag, content_tag = "正在直达豆包…", "state_pending", "content"

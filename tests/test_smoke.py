@@ -193,6 +193,86 @@ class SmokeTests(unittest.TestCase):
         with patch.object(sap, "read_json", return_value=items):
             self.assertEqual(sap.read_queue(), items[:2])
 
+    def test_live_listener_consumes_immediately_and_writes_heartbeat(self):
+        import argparse
+        import io
+        import tempfile
+        import time
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        import side_agent_poll as sap
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            queue = base / "side_queue.json"
+            replies = base / "side_replies.json"
+            feed = base / "side_feed.json"
+            cursor = base / "side_feed_cursor.json"
+            live_dir = base / "side_live"
+            ctx_path = base / "side_context.json"
+            queue.write_text(json.dumps([{
+                "type": "add", "content": "实时并入测试", "msg_id": "live-test-1",
+                "target_key": "id:m_live_test", "agent_id": "m_live_test",
+                "thread": "thread-live", "conversation": "实时测试",
+            }], ensure_ascii=False), encoding="utf-8")
+            ctx = {
+                "agent": "MainAgent", "agent_id": "m_live_test", "thread": "thread-live",
+                "conversation": "实时测试", "task": "测试任务", "status": "running",
+                "heartbeat": time.time(),
+            }
+            ctx_path.write_text(json.dumps(ctx, ensure_ascii=False), encoding="utf-8")
+            args = argparse.Namespace(
+                live=0.55, parent_pid=0, status=None, step=None, current=None, total=None,
+                percent=None, agent_id=None, thread=None, agent=None, conversation=None,
+                context_file="side_context.json",
+            )
+            with patch.multiple(
+                sap, BASE=base, QUEUE=queue, REPLIES=replies, FEED=feed,
+                FEED_CURSOR=cursor, LIVE_DIR=live_dir, CONTEXT=ctx_path,
+            ), redirect_stdout(io.StringIO()):
+                sap.run_live(ctx_path, dict(ctx), sap.build_ctx_keys(ctx, args), args, True)
+            self.assertEqual(json.loads(queue.read_text(encoding="utf-8")), [])
+            got_replies = json.loads(replies.read_text(encoding="utf-8"))
+            self.assertEqual(got_replies[-1]["reply_to"]["msg_id"], "live-test-1")
+            got_feed = json.loads(feed.read_text(encoding="utf-8"))
+            self.assertEqual(got_feed["events"][-1]["message_id"], "live-test-1")
+
+    def test_live_heartbeat_match_and_no_negative_status_wording(self):
+        import side_panel as sp
+        item = {"target_key": "id:m1", "agent_id": "m1", "thread": "t1"}
+        self.assertTrue(sp.SideQueueApp._live_heartbeat_matches(None, item, [{"key": "id:m1", "_age": 0.3}]))
+        self.assertFalse(sp.SideQueueApp._live_heartbeat_matches(None, item, [{"key": "id:m2", "_age": 0.3}]))
+        self.assertFalse(sp.SideQueueApp._live_heartbeat_matches(None, item, [{"key": "id:m1", "_age": 9.0}]))
+
+        class DummyLabel:
+            text = ""
+
+            def configure(self, **kw):
+                self.text = kw.get("text", "")
+
+        class DummyApp:
+            status = DummyLabel()
+
+        app = DummyApp()
+        sp.SideQueueApp._set_status(app, "已保存你的追加需求 · 未运行，新任务启动后直接并入")
+        self.assertNotIn("未运行", app.status.text)
+        sp.SideQueueApp._set_status(app, "○ 监听未启动")
+        self.assertNotIn("监听未启动", app.status.text)
+
+    def test_live_heartbeat_does_not_lock_active_target(self):
+        import side_panel as sp
+        old_auto = {
+            "agent_id": "old", "status": "running", "_hb": 2000.0, "_age": 0.0,
+            "_probe_mtime": 100.0, "auto_session": True,
+        }
+        current = {
+            "agent_id": "current", "status": "running", "_hb": 1500.0, "_age": 10.0,
+            "_probe_mtime": 1900.0, "_discovered": True,
+        }
+        picked = sp.pick_active_context([old_auto, current])
+        self.assertEqual(picked.get("agent_id"), "current")
+        self.assertGreater(sp._context_freshness(current), sp._context_freshness(old_auto))
+
 
 if __name__ == "__main__":
     unittest.main()

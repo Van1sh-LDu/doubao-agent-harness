@@ -28,7 +28,7 @@
 
 - 入口 `side_panel.py` 的 `main()`：开启 DPI 感知 → `acquire_single_instance()` 使用 Windows 命名互斥体保证全局单实例（已有实例时聚焦旧窗口）→ 创建 Tk 主窗口 `SideQueueApp`。
 - 页面：工作台（对话 / Agent / 线程 / 任务绑定、时间线、输入区、右侧控制栏）、技能库（257 项技能、筛选与手动选择）、运行日志、设置（联网自审与数据）。
-- 主题资源集中在顶部颜色常量；图标、技能库、语音组件由 `resource_path()` 从 PyInstaller 解包目录或脚本目录读取；`ensure_side_skills()` 首次运行及版本升级时把内嵌 `side_skills/` 释放到 exe 同目录。
+- 主题资源集中在顶部颜色常量；图标、技能库、语音组件由 `resource_path()` 从应用资源目录或脚本目录读取；`ensure_side_skills()` 首次运行时把 `side_skills/` 释放到应用目录。
 - 定时器 `_tick()` 每 `POLL_MS` 刷新磁盘队列、回执、上下文与页面状态。
 
 ## 3. Agent 发现与上下文绑定
@@ -49,13 +49,13 @@
 
 1. 侧窗提交 `_submit_content()` → 先做发送前自审与技能路由 → `_task_active_for_merge()` 为真时直接调用 `_queue_into_running()` 并返回，**不调用任何豆包窗口自动化**。
 2. `_queue_into_running()` 生成条目：
-   - 基础字段：`type`（add/ask/stop）、`content`、`msg_id`、`created_at`、`target_key`、`agent_id`、`agent`、`thread`、`conversation`；
+   - 基础字段：`type`（add/ask）、`content`、`msg_id`、`created_at`、`target_key`、`agent_id`、`agent`、`thread`、`conversation`；`stop` 仅作为本地停止追加控制，不写入队列、不发送给任务；
    - 协议与约束：`host_content`（`harness_core.HOST_WORKFLOW_CONTRACT` 四步协议 + 运行中并入约束“禁止暂停、中断、中止、结束或重新开始当前任务，禁止另起新任务” + 用户原文/图片清单 + 必须实际输出四步的强提示）、`no_interrupt=true`、`harness_required=true`、`source=side_panel_queue`；
    - 技能与复核字段、图片清单可选。
 3. `append_item()` 重新读取磁盘队列后尾部追加并原子保存 `side_queue.json`；侧窗立即刷新并把条目显示在时间线，状态提示“后台旁路已投递”。
 4. 运行中的宿主任务在自身步骤边界运行：
    ```powershell
-   side_agent_poll.exe --watch 20 --context-file <自己的上下文json> --agent-id <id> --thread <thread>
+   python side_agent_poll.py --watch 20 --context-file <自己的上下文json> --agent-id <id> --thread <thread>
    ```
    `run_one_shot()` 每 0.18s 读取队列，`item_matches()` 按 `target_key` / `agent_id` / `thread` 匹配本 Agent 条目，其他 Agent 的条目不会被取走。
 5. 命中后 `commit_matches()` 重新加锁式读写队列，只移除匹配条目，同时写：
@@ -63,12 +63,14 @@
    - `side_feed.json`：事件（含 `harness_required`、`no_interrupt`、四步字段）；
    - 更新上下文心跳，保持任务运行状态。
 6. `make_reply_and_event()` 为每条 `NEW` 结果附加 `host_text`：**优先使用侧窗写入的 `raw.host_content`**（完整四步协议 + 不打断约束），若带技能路径再追加技能指令；没有 `host_content` 时回退到内置契约文本。
-7. `--watch` 以 UTF-8 输出 `NEW [...]`（已修复冻结 exe 默认 GBK 导致宿主读到中文乱码的问题），宿主读取 `host_text`，在主对话按顺序输出 复述要求 → 自审 → 逐步自述 → 全过程自述，并继续执行原任务，不暂停、不重启。
+7. `--watch` 以 UTF-8 输出 `NEW [...]`，宿主读取 `host_text`，在主对话按顺序输出 复述要求 → 自审 → 逐步自述 → 全过程自述，并继续执行原任务，不暂停、不重启。
 8. 侧窗 `_tick()` → `refresh_from_disk()` 发现队列条目被消费后，把它归档到时间线（`history.json` 同步），并显示宿主回执；`--echo` / `--host-echo` 可把宿主输出写回 `side_replies.json` 与 feed。
 
-### 停止与继续
+### 停止追加（原「停止任务」按钮）
 
-- `stop` 条目同样只写队列；`host_content` 要求宿主在当前任务内安全停止后续步骤、不重启不另起任务。若用户在停止后又在主对话继续下一条指令，宿主按最新主对话指令处理，不会因为旧停止条目中断新请求。
+- 点击「停止追加」只做本地控制：取消侧边窗尚未发出的排队项并回填输入文字/图片，撤回 `side_queue.json` 中当前运行任务尚未被宿主读取的条目。
+- 不向任务写入停止指令，不操作豆包窗口，**不会停止、暂停或中断豆包桌面端中的任务**。
+- 已经并入宿主任务、正在执行的内容无法撤回。
 
 ## 6. 无任务空闲：新建任务（唯一使用窗口自动化的分支）
 
@@ -95,18 +97,16 @@
 | `harness.db` | Harness 本地 SQLite 存储（消息、技能、适配器等状态） |
 | `%LOCALAPPDATA%\SidePanel\*` | 窗口配置、技能路由配置（含 API Key）、历史等本地数据 |
 
-## 9. 打包
+## 9. 开发环境与自检
 
-- `build.ps1` 使用 PyInstaller 6 单文件模式打包两个程序：
-  - `side_agent_poll.exe`：控制台程序，内嵌 `harness_core`；
-  - `实时 agent 旁路输入工具.exe`：窗口程序，内嵌 `app_icon.ico`、`side_skills/`、`WinRtSpeech.exe`、`harness_core` 与 Pillow 图像模块。
-- 脚本源码、`side_skills/` 与 `WinRtSpeech.cs` 位于项目根目录；`-Deploy` 将产物复制到根目录替换旧 exe。源码不含硬编码个人路径或密钥，运行时生成的 JSON/数据库/备份已加入 `.gitignore`。
-- 开发与发布检查：安装 `requirements-dev.txt` 后可运行 `python scripts/pre_release_check.py` 与 `python -m unittest discover -s tests -v`；发布压缩包由 `dist/` 产物与根目录文档重新打包，详见 `README.md`。
-- Windows 安装包：`scripts/build_installer.ps1` 调用 Inno Setup 6 编译 `installer/AgentHarness.iss`，把两个 exe 与文档、许可打入 `dist\AgentHarness-Setup-win64.exe`；默认按当前用户安装到 `%LOCALAPPDATA%\Programs\AgentHarness`，创建开始菜单快捷方式与卸载器，卸载时清理解包的 `side_skills\` 缓存并保留本地运行数据。
+- 运行依赖见 `requirements.txt`（Python 3.12+、Pillow ≥ 10）；源码入口 `python side_panel.py`。
+- 可选语音输入：用系统自带 .NET `System.Speech` 编译 `WinRtSpeech.cs` 为 `WinRtSpeech.exe`，放在侧边窗同目录。
+- 开发与发布检查：运行 `python scripts/pre_release_check.py` 与 `python -m unittest discover -s tests -v`，检查文档完整性、隐私/密钥、技能清单、路由回归与许可归属。
+- 运行数据（JSON / SQLite / 备份）已写入 `.gitignore`，不随仓库提交。
 
 ## 10. 已知边界（如实说明）
 
 1. **实时并入依赖宿主任务调用 `side_agent_poll --watch`**：软件无法强制外部正在运行的 Agent 执行某个命令；若任务未在步骤边界调用该命令，消息会安全留在 `side_queue.json`，不会丢失，但不会自动出现在主对话。侧窗不会伪造已并入回执。
 2. 空闲新建任务仍使用 Windows 界面自动化（仅在确认空闲后），非 Windows 平台不可用；且仅面向豆包电脑版。
-3. 停止指令需要宿主在其步骤边界读取并遵守；若同时存在更新的主对话请求，以主对话最新指令为准。
+3. 「停止追加」只停止侧边窗继续向运行中任务追加，不会停止豆包桌面端任务，也不会撤回已经并入执行的步骤。
 4. `side_skills/` 为多来源技能合集，各组许可与归属见 `THIRD_PARTY_NOTICES.md`；部分技能的执行依赖宿主环境（如 FFmpeg、Node/npx、Python 数据分析库）。

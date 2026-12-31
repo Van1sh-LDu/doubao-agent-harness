@@ -7,7 +7,6 @@
 - Windows 10 / 11
 - Python 3.12+
 - 安装依赖：`python -m pip install -r requirements.txt`
-- 需要打包时再安装：`python -m pip install -r requirements-dev.txt`
 
 ```powershell
 python side_panel.py
@@ -23,7 +22,6 @@ python -m py_compile side_panel.py skill_router.py harness_core.py side_agent_po
 
 - 涉及界面或交互的改动，请在本机启动侧边窗确认没有布局截断、按钮错位或异常弹窗。
 - 涉及路由规则的改动，请同时更新 `tests/test_smoke.py` 中的回归用例，并确认没有误伤“复述/自审/自述”流程协议词。
-- 涉及打包配置的改动，请运行 `build.ps1` 验证两个 exe 都能生成；涉及安装包配置的改动，请运行 `scripts/build_installer.ps1` 验证安装包能生成。
 
 ## 代码约定
 

@@ -12,7 +12,7 @@
 - side_queue.json   旁路消息数组。基础字段 {"type": ..., "content": ...}，可附带 target_key / agent_id / thread /
     agent / conversation 定向字段，以及 skill_mode / skill_id / skill_name / skill_group / skill_path /
     skill_reason / skill_confidence 等技能字段。
-    type: add=追加需求并入当前任务 / ask=单独提问 / stop=停止任务（content 固定 "停止"）
+    type: add=追加需求并入当前任务 / ask=单独提问 / stop=停止追加（仅本地取消尚未并入的追加，不停止豆包任务，content 固定 "停止"）
 - side_context.json 运行上下文（由正在执行任务的 Agent 每个步骤刷新）：
     {"agent": "MainAgent", "agent_id": "m_xxx", "thread": "会话/线程ID",
      "conversation": "豆包对话标题", "task": "当前任务",
@@ -181,7 +181,7 @@ def save_image_attachment(source_path=None, pil_image=None, display_name: str = 
             pass
 
 
-TYPE_LABEL = {"add": "追加需求", "ask": "单独提问", "stop": "停止任务", "reply": "Agent 回复"}
+TYPE_LABEL = {"add": "追加需求", "ask": "单独提问", "stop": "停止追加", "reply": "Agent 回复"}
 
 # ---- 暖霞极光玻璃主题（VURKIS 概念版同源）：暖米褐→驼→蜜橙极光 + 暖灰霜玻璃 ----
 BG = "#05090F"            # 深空墨蓝底（VURKIS 深色极光）
@@ -419,6 +419,27 @@ def _context_key(entry: dict) -> str:
         return "id:" + aid
     name = str(entry.get("agent") or "").strip()
     return "name:" + (name or "anon")
+
+
+def queue_item_matches_bound(item, bound: dict) -> bool:
+    """判断队列条目是否属于当前绑定的运行中任务（用于本地停止追加时撤回尚未并入的消息）。"""
+    if not isinstance(item, dict) or not isinstance(bound, dict) or not bound:
+        return False
+    target = _context_key(bound)
+    item_target = str(item.get("target_key") or "").strip()
+    if item_target and target and item_target == target:
+        return True
+    for key in ("agent_id", "thread", "conversation", "agent"):
+        want = str(bound.get(key) or "").strip()
+        got = str(item.get(key) or "").strip()
+        if want and got and want == got:
+            return True
+    return False
+
+
+def filter_queue_for_stop(items: list, bound: dict) -> list:
+    """返回移除当前任务待并入条目后的队列；不影响其他 Agent 的条目。"""
+    return [it for it in items if not queue_item_matches_bound(it, bound)]
 
 
 def _context_phase(entry: dict) -> str:
@@ -1613,9 +1634,11 @@ def format_bridge_text(items: list) -> str:
         else:
             kind, content = "add", str(it).strip()
         if kind == "stop":
-            content = "停止"
-        tag = {"add": "旁路追加需求", "ask": "旁路单独提问", "stop": "旁路停止任务"}.get(kind, "旁路消息")
-        block = HOST_FOUR_STEP_PROTOCOL + f"\n\n【{tag}】{content}".replace("\r", " ").replace("\n", " ")
+            tag = "停止追加（本地控制，不发送给任务）"
+            block = HOST_FOUR_STEP_PROTOCOL + f"\n\n【{tag}】{content}".replace("\r", " ").replace("\n", " ")
+        else:
+            tag = {"add": "旁路追加需求", "ask": "旁路单独提问"}.get(kind, "旁路消息")
+            block = HOST_FOUR_STEP_PROTOCOL + f"\n\n【{tag}】{content}".replace("\r", " ").replace("\n", " ")
         if manifest:
             block += "\n\n" + manifest
         blocks.append(block)
@@ -4810,7 +4833,7 @@ class SideQueueApp(tk.Tk):
         btn_ask.configure(width=100)
         btn_ask.grid(row=0, column=1, sticky="ew", padx=4)
         btn_stop = RoundedButton(
-            btns, "停止任务 stop", lambda: self._submit("stop"), height=36, radius=11,
+            btns, "停止追加 stop", lambda: self._submit("stop"), height=36, radius=11,
             fill="#2B1620", hover_fill="#3B1D2A", border="#6E3947", hover_border="#B05A6A",
             fg=STOP_TEXT, font=self._f_btn, outer_bg=CARD,
         )
@@ -6473,7 +6496,7 @@ class SideQueueApp(tk.Tk):
     def _submit(self, kind: str) -> None:
         if kind == "stop":
             self._cancel_pending_submits_for_stop()
-            self._submit_content("stop", "停止")
+            self._stop_appending_to_running()
             return
         raw_text = self._input_text()
         images = list(getattr(self, "_pending_images", []) or [])
@@ -6652,7 +6675,10 @@ class SideQueueApp(tk.Tk):
 
     def _submit_content(self, kind: str, content: str, fields_override: dict | None = None,
                         images: list | None = None) -> None:
-        """侧边窗直接提交：任务运行中只走旁路队列直接并入（绝不操作豆包窗口）；空闲时才走豆包窗口新建任务。"""
+        """侧边窗直接提交：运行中只写后台旁路队列（不操作豆包窗口）；停止按钮只做本地停止追加。"""
+        if kind == "stop":
+            self._stop_appending_to_running()
+            return
         self._update_context_bar()
         state = self._ctx_state
         images = list(images or [])
@@ -6689,9 +6715,6 @@ class SideQueueApp(tk.Tk):
                 self._set_status(f"{detail}，图片消息未发送（避免图片只留在本地）{tail}", error=True)
                 return
         if not active_task:
-            if kind == "stop":
-                self._set_status("当前没有运行中的任务，无需停止", error=True)
-                return
             bound = state.get("bound") or {}
             target_fields = {}
             if getattr(self, "_manual_agent_key", None) and bound:
@@ -6722,28 +6745,26 @@ class SideQueueApp(tk.Tk):
             return
     def _queue_into_running(self, kind: str, content: str, skill_fields: dict, review_fields: dict,
                             images: list, bound: dict) -> bool:
-        """运行中追加/提问/停止：直接写后台旁路队列 side_queue.json（不操作豆包界面）。
+        """运行中追加/提问：写后台旁路队列 side_queue.json（不操作豆包界面）；stop 只做本地停止追加。
 
         队列条目自带 host_content（默认四步协议 + 用户追加内容 + 不打断约束）；宿主正在运行的任务
         在自己的步骤边界用 side_agent_poll --watch 阻塞读取，一条 NEW 返回即把消息并入当前任务。
         """
-        images = list(images or [])
         if kind == "stop":
-            host_text = ("【停止任务 · 后台旁路指令】用户要求立即停止当前正在执行的任务。"
-                         "请在当前任务内安全停止后续步骤，不暂停、不重启、不另起新任务。")
-        else:
-            tag = "旁路追加需求" if kind == "add" else "旁路单独提问"
-            host_text = (
-                hc.HOST_WORKFLOW_CONTRACT
-                + "\n\n【运行中并入约束】本条是当前运行任务的实时追加，只能在当前任务内无缝并入并继续执行；"
-                  "禁止暂停、中断、中止、结束或重新开始当前任务，禁止另起新任务。"
-                + f"\n\n【{tag} · 并入当前运行任务】{content}"
-            )
-            manifest = format_image_manifest(images)
-            if manifest:
-                host_text += "\n\n" + manifest
-            host_text += ("\n\n【必须】收到本条后，先在本对话正文按顺序实际输出：①复述要求 ②自审 ③逐步自述 ④全过程自述，"
-                          "再继续执行当前任务。只在侧窗显示回执不算完成。")
+            return self._stop_appending_to_running()
+        images = list(images or [])
+        tag = "旁路追加需求" if kind == "add" else "旁路单独提问"
+        host_text = (
+            hc.HOST_WORKFLOW_CONTRACT
+            + "\n\n【运行中并入约束】本条是当前运行任务的实时追加，只能在当前任务内无缝并入并继续执行；"
+              "禁止暂停、中断、中止、结束或重新开始当前任务，禁止另起新任务。"
+            + f"\n\n【{tag} · 并入当前运行任务】{content}"
+        )
+        manifest = format_image_manifest(images)
+        if manifest:
+            host_text += "\n\n" + manifest
+        host_text += ("\n\n【必须】收到本条后，先在本对话正文按顺序实际输出：①复述要求 ②自审 ③逐步自述 ④全过程自述，"
+                      "再继续执行当前任务。只在侧窗显示回执不算完成。")
         eid = hc.new_msg_id()
         now = time.time()
         thread = str(bound.get("thread") or bound.get("conversation_id") or "")
@@ -6770,19 +6791,43 @@ class SideQueueApp(tk.Tk):
         except Exception as exc:
             self._set_status(f"写入后台旁路队列失败：{exc}", error=True)
             return False
-        if kind != "stop":
-            self._reset_input_after_send(content)
+        self._reset_input_after_send(content)
         self.refresh_from_disk(force=True)
         self._update_context_bar()
         self._update_host_label()
         img_note = f" · 附图 {len(images)} 张" if images else ""
-        if kind == "stop":
-            self._set_status("后台旁路已投递 [停止任务] · 宿主下一步读取后停止，不重启任务")
+        self._set_status(
+            f"后台旁路已投递 [{TYPE_LABEL.get(kind, kind)}] · 已随消息附带四步协议（复述→自审→逐步自述→全过程自述）"
+            f" · 不打断/不暂停/不重启{img_note}"
+        )
+        return True
+
+    def _stop_appending_to_running(self) -> bool:
+        """本地停止追加：只取消侧边窗尚未发出的内容和当前运行任务尚未被读取的队列，不停止豆包任务。"""
+        self._update_context_bar()
+        state = self._ctx_state or {}
+        bound = state.get("bound") or {}
+        active_task = self._task_active_for_merge()
+        removed = 0
+        if active_task and bound:
+            try:
+                items = load_queue(QUEUE_FILE)
+                kept = filter_queue_for_stop(items, bound)
+                removed = len(items) - len(kept)
+                if removed:
+                    save_queue(kept, QUEUE_FILE)
+            except Exception as exc:
+                self._set_status(f"停止追加失败：{exc}", error=True)
+                return False
+        self.refresh_from_disk(force=True)
+        self._update_context_bar()
+        self._update_host_label()
+        if not active_task:
+            self._set_status("当前没有正在运行的任务；已取消侧边窗待发送内容，豆包任务不受影响")
+        elif removed:
+            self._set_status(f"已停止向当前运行任务继续追加，撤回 {removed} 条尚未并入的消息 · 豆包任务继续运行不受影响")
         else:
-            self._set_status(
-                f"后台旁路已投递 [{TYPE_LABEL.get(kind, kind)}] · 已随消息附带四步协议（复述→自审→逐步自述→全过程自述）"
-                f" · 不打断/不暂停/不重启{img_note}"
-            )
+            self._set_status("已停止向当前运行任务继续追加 · 已取消待发送内容；豆包任务继续运行不受影响")
         return True
 
     def _submit_doubao_real(self, kind: str, content: str, skill_fields: dict,

@@ -20,17 +20,23 @@ class SmokeTests(unittest.TestCase):
         for rel in [
             "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
             "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes",
-            ".editorconfig", "requirements.txt", "requirements-dev.txt", "build.ps1",
-            "installer/AgentHarness.iss", "installer/ChineseSimplified.isl",
-            "scripts/build_installer.ps1",
+            ".editorconfig", "requirements.txt",
             "docs/HOW_IT_WORKS.md", "docs/SKILL_CREDITS.md", "docs/licenses/Apache-2.0.txt",
-            "scripts/pre_release_check.py", "scripts/build_release_zip.py",
+            "scripts/pre_release_check.py",
             ".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md",
             ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
             ".github/ISSUE_TEMPLATE/config.yml",
         ]:
             self.assertTrue((ROOT / rel).is_file(), rel)
             self.assertGreater((ROOT / rel).stat().st_size, 0, rel)
+
+    def test_packaging_files_excluded(self):
+        for rel in [
+            "build.ps1", "requirements-dev.txt", "installer/AgentHarness.iss",
+            "installer/ChineseSimplified.isl", "scripts/build_installer.ps1",
+            "scripts/build_release_zip.py",
+        ]:
+            self.assertFalse((ROOT / rel).exists(), rel)
 
     def test_skill_counts_and_manifest(self):
         counts = Counter(s.get("group") for s in self.skills)
@@ -84,6 +90,31 @@ class SmokeTests(unittest.TestCase):
         self.assertNotIn("C:\\VurkisNative", text)
         self.assertNotIn("E:\\VURKIS", text)
         self.assertIn("<VURKIS_REPO>", text)
+
+    def test_stop_button_is_local_only(self):
+        import harness_core as hc
+        import side_agent_poll as sap
+        from unittest.mock import patch
+
+        items = [
+            {"type": "add", "content": "A", "target_key": "id:m1"},
+            {"type": "ask", "content": "B", "target_key": "id:m2"},
+            {"type": "stop", "content": "停止", "target_key": "id:m1"},
+        ]
+        kept = self.sp.filter_queue_for_stop(items, {"agent_id": "m1"})
+        self.assertEqual(kept, [{"type": "ask", "content": "B", "target_key": "id:m2"}])
+        self.assertEqual(self.sp.TYPE_LABEL["stop"], "停止追加")
+
+        req = hc.analyze_request({"type": "stop", "content": "停止"})
+        self.assertTrue(req.get("ok"))
+        self.assertIn("停止追加", req.get("request_type", ""))
+        prompt = hc.build_reviewed_prompt("停止", "stop", req, {"usable": False})
+        self.assertNotIn("请立即停止当前任务", prompt)
+        self.assertIn("不会作为停止指令发送给宿主任务", prompt)
+
+        self.assertTrue(sap.is_local_stop_entry({"type": "stop"}))
+        with patch.object(sap, "read_json", return_value=items):
+            self.assertEqual(sap.read_queue(), items[:2])
 
 
 if __name__ == "__main__":

@@ -17,14 +17,19 @@ os.chdir(ROOT)
 REQUIRED_FILES = [
     "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
     "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes", ".editorconfig",
-    "requirements.txt", "requirements-dev.txt", "build.ps1",
-    "installer/AgentHarness.iss", "installer/ChineseSimplified.isl",
-    "scripts/build_installer.ps1",
+    "requirements.txt",
     "docs/HOW_IT_WORKS.md", "docs/SKILL_CREDITS.md", "docs/licenses/Apache-2.0.txt",
-    "scripts/pre_release_check.py", "scripts/build_release_zip.py", "tests/test_smoke.py",
+    "scripts/pre_release_check.py", "tests/test_smoke.py",
     ".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".github/ISSUE_TEMPLATE/config.yml",
+]
+
+# 打包、安装包制作与发布压缩包脚本只保留在本地，不进入开源仓库。
+FORBIDDEN_REPO_FILES = [
+    "build.ps1", "requirements-dev.txt", "installer/AgentHarness.iss",
+    "installer/ChineseSimplified.isl", "scripts/build_installer.ps1",
+    "scripts/build_release_zip.py",
 ]
 
 REQUIRED_UIUX_ATTRIBUTION_FILES = [
@@ -79,6 +84,9 @@ def main() -> int:
         p = ROOT / rel
         if not p.is_file() or p.stat().st_size == 0:
             errors.append(f"缺少或为空：{rel}")
+    for rel in FORBIDDEN_REPO_FILES:
+        if (ROOT / rel).exists():
+            errors.append(f"打包/安装包文件不应纳入开源仓库：{rel}")
 
     # 2. .gitignore 与版本文件
     gi = (ROOT / ".gitignore").read_text(encoding="utf-8") if (ROOT / ".gitignore").is_file() else ""
@@ -191,13 +199,29 @@ def main() -> int:
         "ChromeDevTools/chrome-devtools-mcp", "GoogleChrome/modern-web-guidance",
         "bilalgursen/liquid-glass", "pbakaus/impeccable", "google-gemini/demolab",
         "google-labs-code/design.md", "Damir Sokolovsky", "VoltAgent", "Hallmark",
-        "豆包官方", "Phosphor Icons", "Pillow", "PyInstaller",
+        "豆包官方", "Phosphor Icons", "Pillow",
     ]:
         if needle not in notices:
             errors.append(f"THIRD_PARTY_NOTICES.md 缺少归属：{needle}")
+    for forbidden in ("PyInstaller", "Inno Setup"):
+        if forbidden in notices:
+            errors.append(f"THIRD_PARTY_NOTICES.md 不应包含打包工具：{forbidden}")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     if "docs/SKILL_CREDITS.md" not in readme:
         errors.append("README.md 未链接 docs/SKILL_CREDITS.md")
+    for needle in ("使用前提", "实时并行追加", "正在运行的任务", "最适配", "最适合", "日常高强度", "停止追加"):
+        if needle not in readme:
+            errors.append(f"README.md 未说明使用前提/用法：{needle}")
+    if "不会停止、暂停或中断豆包桌面端里的任务" not in readme:
+        errors.append("README.md 未说明停止按钮不会停止豆包任务")
+    for forbidden in ("PyInstaller", "Inno Setup", "build.ps1", "build_installer", "build_release_zip", "requirements-dev", "打包为", "安装包"):
+        if forbidden in readme:
+            errors.append(f"README.md 不应包含打包过程说明：{forbidden}")
+    for rel in ("side_panel.py", "harness_core.py", "side_agent_poll.py"):
+        src_text = (ROOT / rel).read_text(encoding="utf-8")
+        for bad in ("停止当前正在执行的任务", "请立即停止当前任务", "停止当前任务"):
+            if bad in src_text:
+                errors.append(f"{rel} 残留停止豆包任务的旧语义：{bad}")
     notices_text = notices
     if "docs/SKILL_CREDITS.md" not in notices_text:
         errors.append("THIRD_PARTY_NOTICES.md 未链接 docs/SKILL_CREDITS.md")

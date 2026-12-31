@@ -143,9 +143,9 @@ def analyze_request(raw) -> dict:
     content = env["content"]
     text = content.strip().lower()
     if kind == "stop":
-        req_type = "停止指令"
-        summary = "用户要求停止当前任务，不打断任务以外的进程。"
-        points = ["停止当前任务"]
+        req_type = "停止追加（本地控制）"
+        summary = "停止继续向当前运行任务追加；不向豆包任务发送停止指令。"
+        points = ["停止继续追加"]
         ambiguities = []
     elif kind == "ask":
         if any(k in text for k in ("为什么", "为何", "怎么", "如何", "what", "why", "how", "?", "？")):
@@ -196,7 +196,7 @@ def review_skill_fit(skill_fields: dict | None, content: str, kind: str,
     fields = skill_fields if isinstance(skill_fields, dict) else {}
     if kind == "stop":
         return {"applicable": False, "usable": False, "decision": "skip",
-                "reason": "停止指令不需要技能", "skill_id": "", "skill_name": ""}
+                "reason": "停止追加不需要技能", "skill_id": "", "skill_name": ""}
     if not fields or str(fields.get("skill_mode") or "") == "none":
         return {"applicable": False, "usable": False, "decision": "none",
                 "reason": "未指定/未匹配到技能，仅使用四段协议发送要求",
@@ -289,7 +289,7 @@ def build_reviewed_prompt(content: str, kind: str, request_review: dict,
     req_type = str(request_review.get("request_type") or "追问")
     summary = str(request_review.get("intent_summary") or "")
     if kind == "stop":
-        return f"【宿主 Harness 自审后的指令】\n要求判定：{req_type}\n用户原始要求：{content}\n请立即停止当前任务，不要重启、不要清理上下文。"
+        return "【本地控制】停止向当前运行任务继续追加；本条不会作为停止指令发送给宿主任务。"
     sk_review = skill_review if isinstance(skill_review, dict) else {}
     if sk_review.get("usable"):
         skill_line = f"应用技能：{skill_fields.get('skill_group', '') if skill_fields else ''} / {sk_review.get('skill_name', '')}（自审通过：{sk_review.get('reason', '')}）"

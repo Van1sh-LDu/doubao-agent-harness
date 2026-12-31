@@ -48,7 +48,7 @@ LIVE_DIR = BASE / "side_live"
 FEED = BASE / "side_feed.json"
 FEED_CURSOR = BASE / "side_feed_cursor.json"
 
-TYPE_LABEL = {"add": "追加需求", "ask": "单独提问", "stop": "停止任务"}
+TYPE_LABEL = {"add": "追加需求", "ask": "单独提问", "stop": "停止追加"}
 TERMINAL_STATUS = {
     "done", "completed", "stopped", "idle", "error", "failed",
     "已完成", "已停止", "空闲", "出错",
@@ -82,9 +82,16 @@ def read_json(path: Path, default):
         return default
 
 
+def is_local_stop_entry(raw) -> bool:
+    """旧版停止追加是本地控制项，绝不作为指令交给宿主任务。"""
+    return isinstance(raw, dict) and str(raw.get("type") or raw.get("kind") or "").strip().lower() == "stop"
+
+
 def read_queue() -> list:
     queue = read_json(QUEUE, [])
-    return queue if isinstance(queue, list) else []
+    if not isinstance(queue, list):
+        return []
+    return [item for item in queue if not is_local_stop_entry(item)]
 
 
 def normalize(item):
@@ -454,7 +461,7 @@ def make_reply_and_event(raw, idx: int, now: float, ctx: dict):
     if images:
         reply_to["images"] = images
     if kind == "stop":
-        reply_text = f"已收到你最新的{label}：停止，已并入当前任务，不打断进度。"
+        reply_text = f"旧版本地控制项「{label}」已忽略；不会向豆包任务发送停止指令。"
     else:
         reply_text = (
             f"已收到你最新的{label}：{content}。已直接并入当前任务，不打断、不暂停、不停止、不重启；"

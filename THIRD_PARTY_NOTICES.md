@@ -39,12 +39,10 @@
 - `uiux/unslop`（Damir Sokolovsky）与 `potato/unslop`（pstack）同名但来源不同。
 - 豆包官方 7 个技能当前随仓库保留用于本地兼容；公开再分发前需确认授权或移除。
 
-## 运行与构建依赖
+## 运行依赖
 
 - **Pillow** — HPND License，<https://python-pillow.org/>（运行时图片处理）。
-- **PyInstaller** — GPLv2 with a special exception for bootloader，<https://pyinstaller.org/>（仅打包构建时使用）。
 - **.NET `System.Speech`** — Windows / .NET Framework 系统组件；`WinRtSpeech.cs` 编译出的辅助程序调用系统听写，不随仓库分发第三方语音服务。
-- **Inno Setup 6** — 仅构建 Windows 安装包时使用，版权归 Jordan Russell 与 Martijn Laan，许可信息见 <https://jrsoftware.org/isinfo.php>；`installer/ChineseSimplified.isl` 为社区简体中文翻译（维护者 Zhenghan Yang / Kira，<https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation>）。
 
 ## 不随仓库分发的候选技能
 

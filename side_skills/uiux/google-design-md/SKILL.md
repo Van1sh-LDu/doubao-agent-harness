@@ -5,7 +5,7 @@ description: Google DESIGN.md 视觉规范格式（design tokens YAML + 设计�
 
 # Google DESIGN.md
 
-本技能是 VURKIS 之前实际用过的 Google DESIGN.md 规范包，入口说明由这份 `SKILL.md` 提供，完整规范与示例都在本目录内。
+本技能提供 Google DESIGN.md 规范包，入口说明由这份 `SKILL.md` 提供，完整规范与示例都在本目录内。
 
 ## 何时使用
 - 需要创建、重写或校验 `DESIGN.md`；

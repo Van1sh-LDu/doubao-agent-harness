@@ -563,73 +563,30 @@ def classify_problem(content: str) -> dict:
         }
 
     ranked: list[dict] = []
-    # VURKIS 专属规则：排除视频制作场景，其余 VURKIS 界面/功能请求优先归入 VURKIS 验收类
-    video_hit = any(
-        _pattern_hit(text, p, compact)
-        for vid in ("video_production", "video_editing")
-        for p in CATEGORY_BY_ID[vid]["patterns"]
-    ) or bool(re.search(r"(剪|剪辑|制作|生成|拍|做).{0,6}(视频|宣传片|短片|成片)", text))
-    if "vurkis" in text and not video_hit:
-        ordered: list[tuple[float, int, dict]] = []
-        for order, cat in enumerate(CATEGORIES):
-            score = 0.0
-            hits: list[str] = []
-            for pat in cat["patterns"]:
-                if _pattern_hit(text, pat, compact):
-                    hits.append(pat)
-            hits = _dedupe_hits(hits)
-            for h in hits:
-                score += _weight(h)
-            for rx, label in cat["regexes"]:
-                m = _regex_search(text, compact, rx)
-                if m:
-                    matched = m.group(0).strip()
-                    score += 2.5 + min(3.5, len(matched) / 5.0)
-                    if matched and matched not in hits:
-                        hits.append(matched)
-            if score > 0:
-                ordered.append((score, order, {
-                    "id": cat["id"], "label": cat["label"], "score": round(score, 2),
-                    "hits": hits, "primary": cat["primary"], "secondary": cat["secondary"],
-                    "tertiary": cat["tertiary"], "note": cat["note"],
-                }))
-        # 插入 VURKIS 专项，但若同时存在更强的明确任务（如修复 bug）则让常规分类仍可竞争
-        v_score = 8.0
-        for h in ("界面", "ui", "改动", "改一下", "自审", "验收", "hud", "icc", "内存整理", "远程控制", "窗口", "卡片"):
-            if h in compact:
-                v_score += 1.2
-        ordered.append((v_score, -1, {
-            "id": "vurkis_ui", "label": "VURKIS 界面改动/验收",
-            "score": round(v_score, 2), "hits": ["vurkis"],
-            "primary": ["uiux:vurkis-change-audit"], "secondary": [], "tertiary": [],
-            "note": "",
-        }))
-        ordered.sort(key=lambda t: (-t[0], t[1]))
-    else:
-        ordered = []
-        for order, cat in enumerate(CATEGORIES):
-            score = 0.0
-            hits: list[str] = []
-            for pat in cat["patterns"]:
-                if _pattern_hit(text, pat, compact):
-                    hits.append(pat)
-            hits = _dedupe_hits(hits)
-            for h in hits:
-                score += _weight(h)
-            for rx, label in cat["regexes"]:
-                m = _regex_search(text, compact, rx)
-                if m:
-                    matched = m.group(0).strip()
-                    score += 2.5 + min(3.5, len(matched) / 5.0)
-                    if matched and matched not in hits:
-                        hits.append(matched)
-            if score > 0:
-                ordered.append((score, order, {
-                    "id": cat["id"], "label": cat["label"], "score": round(score, 2),
-                    "hits": hits, "primary": cat["primary"], "secondary": cat["secondary"],
-                    "tertiary": cat["tertiary"], "note": cat["note"],
-                }))
-        ordered.sort(key=lambda t: (-t[0], t[1]))
+    ordered = []
+    for order, cat in enumerate(CATEGORIES):
+        score = 0.0
+        hits: list[str] = []
+        for pat in cat["patterns"]:
+            if _pattern_hit(text, pat, compact):
+                hits.append(pat)
+        hits = _dedupe_hits(hits)
+        for h in hits:
+            score += _weight(h)
+        for rx, label in cat["regexes"]:
+            m = _regex_search(text, compact, rx)
+            if m:
+                matched = m.group(0).strip()
+                score += 2.5 + min(3.5, len(matched) / 5.0)
+                if matched and matched not in hits:
+                    hits.append(matched)
+        if score > 0:
+            ordered.append((score, order, {
+                "id": cat["id"], "label": cat["label"], "score": round(score, 2),
+                "hits": hits, "primary": cat["primary"], "secondary": cat["secondary"],
+                "tertiary": cat["tertiary"], "note": cat["note"],
+            }))
+    ordered.sort(key=lambda t: (-t[0], t[1]))
 
     ranked = [row[2] for row in ordered]
     top = ranked[0] if ranked else None

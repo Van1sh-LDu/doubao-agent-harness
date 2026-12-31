@@ -1,6 +1,6 @@
 # 内置技能开发者清单
 
-`side_skills/` 共 **257** 个技能，分 8 组。下表按开发者/上游仓库列明数量、许可与技能名；本项目源代码的 MIT License 不覆盖第三方技能，第三方技能保留各自作者权利。
+`side_skills/` 共 **256** 个技能，分 8 组。下表按开发者/上游仓库列明数量、许可与技能名；本项目源代码的 MIT License 不覆盖第三方技能，第三方技能保留各自作者权利。
 
 ## 分组总览
 
@@ -13,7 +13,7 @@
 | `ponytail/` | 7 | Dietrich Gebert（[DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)） | MIT |
 | `data/` | 21 | K-Dense Inc.（3）+ Nimrod Fisher（18） | MIT |
 | `video/` | 27 | kajisho5（1）+ iamaanahmad（26） | MIT |
-| `uiux/` | 62 | 15 个来源，详见下表 | MIT / Apache-2.0 / BSD-3-Clause / CC-BY-4.0 / 官方权利保留 |
+| `uiux/` | 61 | 14 个来源，详见下表 | MIT / Apache-2.0 / BSD-3-Clause / CC-BY-4.0 / 官方权利保留 |
 
 ## 工程与通用技能（165）
 
@@ -29,7 +29,7 @@
 | kajisho5 | [kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill) | 1 | MIT；`side_skills/video/LICENSE-kajisho5-ffmpeg-skill.txt`（Copyright 2026 kajisho5） | `ffmpeg-skill` |
 | iamaanahmad | [iamaanahmad/agents-video-editing-skills](https://github.com/iamaanahmad/agents-video-editing-skills) | 26 | MIT；`side_skills/video/LICENSE-iamaanahmad.txt`（Copyright 2026 agents-video-editing-skills contributors） | `audio-mixing`、`audiocraft-audio-generation`、`blender-video-production`、`captions-subtitles`、`comfyui-ai-video`、`demucs-stem-separation`、`desktop-video-editing`、`ffmpeg-essentials`、`hyperframes-html-video`、`manim-technical-animation`、`motion-canvas-video`、`motion-design-craft`、`moviepy-python-video`、`platform-export`、`rembg-background-cutouts`、`remotion-programmatic-video`、`screen-recording-demos`、`threejs-video-scenes`、`thumbnails`、`tonejs-programmatic-audio`、`vertical-shorts`、`video-editing-router`、`video-footage-sourcing`、`video-planning`、`video-qa`、`voiceover-tts` |
 
-## UI / UX 技能（62）
+## UI / UX 技能（61）
 
 | 开发者 | 上游仓库 / 来源 | 数量 | 许可与随附文件 | 技能 |
 | --- | --- | ---: | --- | --- |
@@ -47,7 +47,6 @@
 | Hallmark contributors | Hallmark 技能（随附许可文件） | 1 | MIT；`side_skills/uiux/hallmark/LICENSE`（Copyright 2026 Hallmark contributors） | `hallmark` |
 | Damir Sokolovsky | [heydamir.design/unslop](https://heydamir.design/unslop)（[@heydamir](https://x.com/heydamir)） | 1 | CC-BY-4.0；`side_skills/uiux/NOTICE-CC-BY-4.0-unslop.md`；署名保留在 `unslop/SKILL.md` | `unslop` |
 | 豆包官方（权利归原权利人） | 豆包官方内置技能包 | 7 | 不随本项目 MIT 授权；`side_skills/uiux/NOTICE-doubao-official.md` | `doubao-coding-develop-frontend-features`、`doubao-creative-design`、`doubao-rta-visualization`、`doubao-ui-design`、`doubao-visual-creative`、`doubao-visualization`、`html` |
-| VURKIS / 本项目 | 项目专用示例技能 | 1 | MIT（与本项目源码一致） | `vurkis-change-audit` |
 
 补充：
 

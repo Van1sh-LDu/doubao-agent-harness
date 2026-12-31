@@ -42,12 +42,12 @@ class SmokeTests(unittest.TestCase):
 
     def test_skill_counts_and_manifest(self):
         counts = Counter(s.get("group") for s in self.skills)
-        self.assertEqual(len(self.skills), 257)
+        self.assertEqual(len(self.skills), 256)
         self.assertEqual(counts["data"], 21)
         self.assertEqual(counts["video"], 27)
-        self.assertEqual(counts["uiux"], 62)
+        self.assertEqual(counts["uiux"], 61)
         manifest = json.loads((ROOT / "side_skills" / "manifest.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest.get("count"), 257)
+        self.assertEqual(manifest.get("count"), 256)
 
     def test_routing_regressions(self):
         cases = {
@@ -62,7 +62,6 @@ class SmokeTests(unittest.TestCase):
             "帮我做视频自检看看有没有黑帧": "video:video-qa",
             "用 Remotion 做一个数据驱动的产品视频": "video:remotion-programmatic-video",
             "帮我修一下这个崩溃报错": "matt:diagnosing-bugs",
-            "VURKIS 界面改动自审": "uiux:vurkis-change-audit",
             "给软件加一个登录页面": "uiux:doubao-coding-develop-frontend-features",
             "把这份数据做成图表": "uiux:doubao-visualization",
             "软件的ui和色调和整体背景重做，ui样式不喜欢，符合软件调性": "uiux:ui-styling",
@@ -103,11 +102,12 @@ class SmokeTests(unittest.TestCase):
                 self.assertIn(phrase, prompt)
             self.assertIn(content, prompt)
 
-    def test_no_personal_paths_in_vurkis_skill(self):
-        text = (ROOT / "side_skills" / "uiux" / "vurkis-change-audit" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertNotIn("C:\\VurkisNative", text)
-        self.assertNotIn("E:\\VURKIS", text)
-        self.assertIn("<VURKIS_REPO>", text)
+    def test_manifest_paths_are_repo_relative(self):
+        manifest = json.loads((ROOT / "side_skills" / "manifest.json").read_text(encoding="utf-8"))
+        for item in manifest.get("skills", []):
+            p = str(item.get("path") or "")
+            self.assertFalse(p.startswith("/") or (len(p) > 1 and p[1] == ":"), p)
+            self.assertNotIn("Users", p)
 
     def test_timeline_projection_and_filters(self):
         now = 1700000000.0

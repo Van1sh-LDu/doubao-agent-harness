@@ -2,7 +2,7 @@
 
 本项目源代码采用 MIT License（见 `LICENSE`）。内置第三方技能与依赖保留原作者权利，遵循各自许可。**逐开发者、逐技能的完整归属、数量与本地许可文件见 [docs/SKILL_CREDITS.md](docs/SKILL_CREDITS.md)。**
 
-## 内置技能（`side_skills/`，共 257 个）
+## 内置技能（`side_skills/`，共 256 个）
 
 | 分组 | 数量 | 开发者 / 来源 | 许可 |
 | --- | ---: | --- | --- |
@@ -13,7 +13,7 @@
 | `ponytail/` | 7 | Dietrich Gebert（[DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail)） | MIT（`side_skills/ponytail/LICENSE`） |
 | `data/` | 21 | K-Dense Inc.（3，[K-Dense-AI/scientific-agent-skills](https://github.com/K-Dense-AI/scientific-agent-skills)）与 Nimrod Fisher（18，[nimrodfisher/data-analytics-skills](https://github.com/nimrodfisher/data-analytics-skills)） | MIT（`side_skills/data/LICENSE-K-Dense-AI.md`、`LICENSE-nimrodfisher.txt`） |
 | `video/` | 27 | kajisho5（1，[kajisho5/ffmpeg-skill](https://github.com/kajisho5/ffmpeg-skill)）与 iamaanahmad（26，[iamaanahmad/agents-video-editing-skills](https://github.com/iamaanahmad/agents-video-editing-skills)） | MIT（`side_skills/video/LICENSE-kajisho5-ffmpeg-skill.txt`、`LICENSE-iamaanahmad.txt`） |
-| `uiux/` | 62 | 15 个来源，见下表 | MIT / Apache-2.0 / BSD-3-Clause / CC-BY-4.0 / 官方权利保留 |
+| `uiux/` | 61 | 14 个来源，见下表 | MIT / Apache-2.0 / BSD-3-Clause / CC-BY-4.0 / 官方权利保留 |
 
 ### `uiux/` 来源与许可
 
@@ -33,7 +33,6 @@
 | Hallmark contributors | 1 | MIT | `hallmark/LICENSE` |
 | Damir Sokolovsky（[unslop](https://heydamir.design/unslop)） | 1 | CC-BY-4.0 | `NOTICE-CC-BY-4.0-unslop.md`（署名保留在 `unslop/SKILL.md`） |
 | 豆包官方（权利归原权利人） | 7 | 不随本项目 MIT 授权 | `NOTICE-doubao-official.md` |
-| VURKIS / 本项目 | 1 | MIT | 项目 `LICENSE` |
 
 - `doubao-ui-design/assets/phosphor/LICENSE`：Phosphor Icons，MIT（Copyright 2020-2024 Phosphor Icons），不计入技能数量。
 - `uiux/unslop`（Damir Sokolovsky）与 `potato/unslop`（pstack）同名但来源不同。

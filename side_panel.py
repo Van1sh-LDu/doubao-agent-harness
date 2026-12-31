@@ -25,9 +25,9 @@
     按 active_agent_id → active:true → 最新活跃心跳 自动切换当前 Agent。
     会话 workspace 文件活跃时还会自动派生运行上下文（不改 Agent 自己的 side_context）。
 - side_replies.json 可选旁路回执数组，每项 {"content": "..."}，侧边窗显示“Agent 回复 · 待主对话复述”
-- side_skills/      内置技能库（257 个）：potato（Potato / pstack 60）、matt（Matt Pocock 39）、addy（Addy Osmani 26）、
+- side_skills/      内置技能库（256 个）：potato（Potato / pstack 60）、matt（Matt Pocock 39）、addy（Addy Osmani 26）、
     superpowers（Superpowers 15）、ponytail（Ponytail 7）、data（数据分析 21：K-Dense 科学数据分析 + nimrodfisher 数据指标分析）、
-    video（视频制作 27：kajisho5 ffmpeg-skill + iamaanahmad 视频制作全流程）、uiux（UI 设计 62：豆包官方 UI + UI/UX Pro Max + 设计系统 + 动效/字体/间距/液态玻璃/VURKIS 自审）；
+    video（视频制作 27：kajisho5 ffmpeg-skill + iamaanahmad 视频制作全流程）、uiux（UI 设计 61：豆包官方 UI + UI/UX Pro Max + 设计系统 + 动效/字体/间距/液态玻璃）；
     默认自动识别模式会自审需求并匹配技能，也可手动指定或设为不使用。
 
 窗口能力：桌面工作台（默认 1180×780 居中、不贴靠、不置顶、随其他窗口正常遮挡）；工作台显示 对话 / Agent / 线程 / 任务
@@ -4364,7 +4364,7 @@ SKILL_PREFERRED = {
         "doubao-ui-design", "impeccable", "liquid-glass", "apple-design", "emil-design-eng",
         "ui-ux-pro-max", "design-system", "design", "ui-styling", "brand", "hallmark", "unslop",
         "awesome-design-md", "google-design-md", "design-md", "extract-design-md", "taste-design",
-        "ui-prototype", "vurkis-change-audit", "break-ui", "fix-layout-shift", "gestures",
+        "ui-prototype", "break-ui", "fix-layout-shift", "gestures",
         "learn-taste", "mobile-native", "pick-ui-library", "modern-web-guidance", "shadcn-ui",
         "doubao-coding-develop-frontend-features", "doubao-visualization", "doubao-rta-visualization",
         "html", "doubao-creative-design", "doubao-visual-creative", "animate", "animation-performance",
@@ -4573,7 +4573,7 @@ SKILL_ROUTING_HINTS = {
     "ponytail:ponytail-gain": ["精简收益", "代码瘦身收益"],
     "ponytail:ponytail-help": ["ponytail怎么用"],
     "ponytail:ponytail-task-to-pr": ["任务到pr", "task to pr", "小任务交付"],
-    # ---- UI 设计（豆包官方 / 社区 UI / 动效 / VURKIS）----
+    # ---- UI 设计（豆包官方 / 社区 UI / 动效）----
     "uiux:ui-ux-pro-max": ["ui设计", "ui/ux", "界面设计", "配色方案", "选风格", "设计风格", "网页设计", "应用界面"],
     "uiux:design-system": ["设计系统", "design system", "设计规范", "设计token", "组件库规范", "token架构"],
     "uiux:design": ["视觉设计", "品牌设计", "logo设计", "图标设计", "海报设计", "海报", "poster", "封面设计", "做一张图"],
@@ -4594,7 +4594,6 @@ SKILL_ROUTING_HINTS = {
     "uiux:extract-design-md": ["extract-design-md", "提取design.md", "从stitch提取", "提取设计规范", "生成design.md规范"],
     "uiux:taste-design": ["taste-design", "taste skill", "页面品味", "有品位", "高级感界面", "anti-generic", "高品味设计", "页面设计比较有品位感"],
     "uiux:ui-prototype": ["ui-prototype", "ui多方案", "多方案ui", "界面多方案", "多版本ui", "视觉选择器", "ui prototype", "多个ui版本", "多个 ui 版本", "ui版本", "多个ui方案", "ui变体", "原型方案", "ui原型", "多版本界面"],
-    "uiux:vurkis-change-audit": ["vurkis-change-audit", "vurkis界面", "vurkis 界面", "vurkis ui", "vurkis改动", "vurkis 改动", "vurkis自审", "vurkis 自审", "vurkis hud", "vurkis icc", "vurkis内存整理", "vurkis远程控制", "vurkis界面改动", "vurkis界面改版", "vurkis验收", "vurkis概念版界面", "vurkis 概念版界面", "vurkis概念版 界面", "vurkis 概念版 界面", "vurkis概念版改版", "vurkis 概念版改版", "vurkis概念版页面", "vurkis 概念版页面", "vurkis概念版dlss", "vurkis 概念版dlss", "vurkis概念版 hud", "vurkis概念版 icc", "vurkis概念版内存整理", "vurkis概念版远程控制"],
     "uiux:break-ui": ["break-ui", "ui压力测试", "极端数据测试", "长文本溢出", "界面边界测试", "破坏性测试ui", "边界ui"],
     "uiux:fix-layout-shift": ["fix-layout-shift", "布局偏移", "cls指标", "页面跳动", "内容跳动", "layout shift", "页面抖动", "元素抖动"],
     "uiux:gestures": ["gestures", "拖拽手势", "滑动手势", "底部抽屉", "手势交互", "拖拽交互", "swipe", "sheet交互"],
@@ -4879,8 +4878,8 @@ def build_net_router_messages(content: str, candidates: list[dict]) -> list[dict
         "1. 看用户真正要完成的交付物，而不是只看字面词；“复述要求、自审、逐步自述、全过程自述”只是流程协议，不是任务类型。\n"
         "2. potato:poteto-mode 不是任务技能，禁止选择；没有合适专项技能时输出 skill_id=\"none\"，不要硬套。\n"
         "3. 接网络/第三方 API/接口设计选 addy:api-and-interface-design；功能实现选 matt:implement；排查报错崩溃选 matt:diagnosing-bugs。\n"
-        "4. 海报/Logo/品牌/配图选 uiux:design 或 uiux:doubao-creative-design；界面/页面/原型/改版选 uiux:doubao-ui-design；多方案 UI 原型选 uiux:ui-prototype；UI 打磨/自审/间距字号选 uiux:impeccable；液态玻璃选 uiux:liquid-glass；设计系统 token 选 uiux:design-system；动效选 uiux:animate 或 uiux:emil-design-eng；动画掉帧/性能选 uiux:animation-performance；界面去 AI 味选 uiux:unslop；VURKIS 界面改动验收选 uiux:vurkis-change-audit。\n"
-        "5. 边界：数据分析/表格/指标/漏斗/实验分析优先从 data:* 选择（programmatic-eda、exploratory-data-analysis、data-quality-audit、metric-movement-explainer、funnel-analysis、ab-test-analysis 等）；视频剪辑/后期/字幕配音选 video:*（ffmpeg-skill、ffmpeg-essentials、captions-subtitles、vertical-shorts 等）；做视频/宣传片/程序化动画选 video:video-editing-router、video:video-planning、video:remotion-programmatic-video 等；VURKIS 宣传片、视频动画不要选 uiux:impeccable / uiux:animate / uiux:vurkis-change-audit。\n"
+        "4. 海报/Logo/品牌/配图选 uiux:design 或 uiux:doubao-creative-design；界面/页面/原型/改版选 uiux:doubao-ui-design；多方案 UI 原型选 uiux:ui-prototype；UI 打磨/自审/间距字号选 uiux:impeccable；液态玻璃选 uiux:liquid-glass；设计系统 token 选 uiux:design-system；动效选 uiux:animate 或 uiux:emil-design-eng；动画掉帧/性能选 uiux:animation-performance；界面去 AI 味选 uiux:unslop。\n"
+        "5. 边界：数据分析/表格/指标/漏斗/实验分析优先从 data:* 选择（programmatic-eda、exploratory-data-analysis、data-quality-audit、metric-movement-explainer、funnel-analysis、ab-test-analysis 等）；视频剪辑/后期/字幕配音选 video:*（ffmpeg-skill、ffmpeg-essentials、captions-subtitles、vertical-shorts 等）；做视频/宣传片/程序化动画选 video:video-editing-router、video:video-planning、video:remotion-programmatic-video 等；视频制作类任务不要选 uiux 类技能。\n"
         "只输出一行严格 JSON，不要 Markdown、不要解释：\n"
         '{"skill_id":"分组:目录 或 none","confidence":"high|medium|low","reason":"不超过40字的中文自审依据"}\n'
         "候选清单（skill_id | 作者组 | 描述）：\n" + "\n".join(lines)
@@ -5932,7 +5931,7 @@ class SideBar(tk.Canvas):
         # 品牌区：纸白徽标 + 墨色 H
         self.create_text(35, 39, text="H", fill=TEXT_BRIGHT, font=self._fonts["hero_small"])
         self.create_text(64, 31, text="DBAgent Harness", fill=TEXT_BRIGHT, font=self._fonts["brand"], anchor="w")
-        self.create_text(64, 48, text="豆包专属工作台", fill=TEXT_MUTED, font=self._fonts["tiny"], anchor="w")
+        self.create_text(64, 48, text="作者 Van1sh-LDu", fill=TEXT_MUTED, font=self._fonts["tiny"], anchor="w")
         # 导航项文字
         item_x, item_w, item_h, gap = 10, w - 20, 46, 8
         y = 96
@@ -7132,7 +7131,7 @@ class SideQueueApp(tk.Tk):
         about = tk.Label(
             card_about,
             text=(
-                "DBAgent Harness · 豆包专属工作台\n"
+                "DBAgent Harness · 豆包专属工作台\n创作者：Van1sh-LDu\n"
                 f"Harness · 豆包直连 · {len(self._skills)} 个内置技能\n"
                 "支持：运行中直插当前任务（不打断）· 空闲时经豆包界面新建 · 图片随文字发送\n"
                 "内置工程规范：合规版 · 已启用\n"
@@ -8580,7 +8579,7 @@ class SideQueueApp(tk.Tk):
             if ui_sig != getattr(self, "_ctx_ui_sig", None):
                 self._ctx_ui_sig = ui_sig
                 self.ctx_label.configure(
-                    text=f"{sw_text}\nAgent 上下文：未绑定\n等待运行中的 Agent 写入 side_context.json",
+                    text=f"{sw_text}\nAgent 上下文：未绑定\n等待当前运行任务接入",
                     fg=TEXT_DIM, wraplength=wrap,
                 )
                 self.ctx_label.pack_configure(pady=(6, 6))
@@ -8738,7 +8737,7 @@ class SideQueueApp(tk.Tk):
         self._manual_agent_key = None
         return self._refresh_identify()
 
-    # ---------- 内置 257 技能与联网/本地需求自审自动路由
+    # ---------- 内置 256 技能与联网/本地需求自审自动路由
     def _update_skill_btn(self) -> None:
         try:
             mode = getattr(self, "_skill_mode", "auto")

@@ -54,7 +54,7 @@ REQUIRED_IGNORES = [
 
 EXPECTED_GROUPS = {
     "potato": 60, "matt": 39, "addy": 26, "superpowers": 15,
-    "ponytail": 7, "data": 21, "video": 27, "uiux": 62,
+    "ponytail": 7, "data": 21, "video": 27, "uiux": 61,
 }
 
 SECRET_PATTERNS = [
@@ -67,8 +67,6 @@ SECRET_PATTERNS = [
 ]
 PERSONAL_PATH_PATTERNS = [
     re.compile(r"C:\\Users\\[^\\\s\"`]+", re.I),
-    re.compile(r"C:\\VurkisNative", re.I),
-    re.compile(r"E:\\VURKIS", re.I),
 ]
 SKIP_DIRS = {".git", "backup_20261231_pre_agent_discovery", "dist", "build", "side_live", "agent_contexts", "__pycache__"}
 SKIP_DIR_PREFIX = "backup_"
@@ -135,6 +133,10 @@ def main() -> int:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         if manifest.get("count") != len(skills):
             errors.append(f"manifest.count={manifest.get('count')} 与技能数 {len(skills)} 不一致")
+        for item in manifest.get("skills", []):
+            mpath = str(item.get("path") or "")
+            if re.match(r"^[A-Za-z]:[\\/]", mpath) or mpath.startswith("\\\\") or mpath.startswith("/"):
+                errors.append(f"manifest.skills 含绝对路径：{item.get('id')}")
     except Exception as exc:
         errors.append(f"manifest.json 无法读取：{exc}")
     for group in EXPECTED_GROUPS:
@@ -153,8 +155,8 @@ def main() -> int:
 
     credits = (ROOT / "docs" / "SKILL_CREDITS.md").read_text(encoding="utf-8") if (ROOT / "docs" / "SKILL_CREDITS.md").is_file() else ""
     if credits:
-        if "257" not in credits:
-            errors.append("docs/SKILL_CREDITS.md 未写明 257 个技能总数")
+        if "256" not in credits:
+            errors.append("docs/SKILL_CREDITS.md 未写明 256 个技能总数")
         missing_names = [s.get("name") for s in skills if f"`{s.get('name')}`" not in credits]
         if missing_names:
             errors.append("docs/SKILL_CREDITS.md 未列出技能：" + "、".join(sorted(set(missing_names))[:10]))
@@ -177,7 +179,6 @@ def main() -> int:
         "帮我做视频自检看看有没有黑帧": "video:video-qa",
         "用 Remotion 做一个数据驱动的产品视频": "video:remotion-programmatic-video",
         "帮我修一下这个崩溃报错": "matt:diagnosing-bugs",
-        "VURKIS 界面改动自审": "uiux:vurkis-change-audit",
         "给软件加一个登录页面": "uiux:doubao-coding-develop-frontend-features",
         "把这份数据做成图表": "uiux:doubao-visualization",
     }

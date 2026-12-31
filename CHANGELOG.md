@@ -8,7 +8,10 @@
 
 - 软件统一更名 **DBAgent Harness**：窗口标题、品牌区、诊断与“关于”文案统一使用新名称；GitHub 项目介绍写“豆包的 Agent 实时旁路输入工具（Agent Harness）”。
 - 重写 `README.md`：加入工作台浅色/深色主题与技能库截图，补充实时链路图、探索过程、自动技能与四步核验说明。
-- 新增 `docs/screenshots/` 三张脱敏界面截图；`docs/REALTIME_PIPELINE.md` 与 `docs/HOW_IT_WORKS.md` 同步新名称。
+- 新增 `docs/screenshots/` 三张空数据初始化界面截图，不含历史任务、投递记录或本机路径；`docs/REALTIME_PIPELINE.md` 与 `docs/HOW_IT_WORKS.md` 同步新名称。
+- 软件品牌区与“关于”卡片新增创作者 **Van1sh-LDu**；安装程序、README 与界面许可信息同步。
+- 移除项目专用自审技能及其路由、关键词、许可与文档条目，内置技能调整为 256 项（UI/UX 61 项）；`side_skills/manifest.json` 路径改为相对路径，不含本机绝对路径。
+- 重编主程序与安装程序，包内不包含任何运行数据、历史记录或个人路径。
 
 ### 新增
 

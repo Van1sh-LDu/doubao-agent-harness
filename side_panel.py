@@ -79,6 +79,7 @@ MUTEX_PREFIX = "Local\\Doubao_SidePanel_"
 CONFIG_VERSION = 5            # v5：正式桌面工作台（左侧导航 + 多页面），旧窄侧窗尺寸配置作废
 DOUBAO_EXE_PREFIX = "doubao"   # 电脑版豆包客户端进程名 Doubao.exe
 CONTEXT_TTL = 300              # 运行上下文心跳超过 5 分钟视为过期
+CONTEXT_CACHE_SEC = 1.2        # 界面轮询的上下文扫描缓存；队列/回执仍 500ms 实时轮询
 BRIDGE_RETRY_SEC = 8.0         # 直达豆包失败后的自动重试间隔（草稿/对话不一致不自动重试）
 BRIDGE_COOLDOWN_SEC = 3.0      # 直达消息被消费后的宽限期，避免新轮次启动瞬间误注入第二条
 BRIDGE_TIMEOUT_SEC = 60
@@ -182,6 +183,12 @@ def save_image_attachment(source_path=None, pil_image=None, display_name: str = 
 
 
 TYPE_LABEL = {"add": "追加需求", "ask": "单独提问", "stop": "停止追加", "reply": "Agent 回复"}
+TIMELINE_FILTERS = (
+    ("all", "全部"),
+    ("pending", "待并入"),
+    ("merged", "已并入"),
+    ("host", "宿主输出"),
+)
 
 # ---- 暖霞极光玻璃主题（VURKIS 概念版同源）：暖米褐→驼→蜜橙极光 + 暖灰霜玻璃 ----
 BG = "#05090F"            # 深空墨蓝底（VURKIS 深色极光）
@@ -440,6 +447,58 @@ def queue_item_matches_bound(item, bound: dict) -> bool:
 def filter_queue_for_stop(items: list, bound: dict) -> list:
     """返回移除当前任务待并入条目后的队列；不影响其他 Agent 的条目。"""
     return [it for it in items if not queue_item_matches_bound(it, bound)]
+
+
+def project_timeline_state(pending: list, replies: list, archive: list, active: bool,
+                           pending_orders: list | None = None,
+                           reply_orders: list | None = None) -> list:
+    """只读投影时间线（纯函数）：归档/待并入/回复按统一序号排序，不读写文件。"""
+    rows = []
+    for idx, a in enumerate(archive or []):
+        if not isinstance(a, dict) or "item" not in a:
+            continue
+        seq = a.get("_seq")
+        if not isinstance(seq, int):
+            seq = 10 ** 12 + idx
+        rows.append((seq, 0, idx, a["item"], a.get("state", "read")))
+    orders = list(pending_orders or [])
+    for idx, it in enumerate(pending or []):
+        seq = orders[idx] if idx < len(orders) else 10 ** 12 + 100000 + idx
+        rows.append((seq, 1, idx, it, "pending" if active else "idlequeued"))
+    reply_orders = list(reply_orders or [])
+    for idx, it in enumerate(replies or []):
+        seq = reply_orders[idx] if idx < len(reply_orders) else 10 ** 12 + 200000 + idx
+        rows.append((seq, 2, idx, it, "reply"))
+    rows.sort(key=lambda r: (r[0], r[1], r[2]))
+    return [(r[3], r[4]) for r in rows]
+
+
+def filter_timeline_entries(entries: list, mode: str = "all") -> list:
+    """按界面筛选状态过滤时间线条目（纯函数，不改变原始数据）。"""
+    if mode == "all":
+        return list(entries or [])
+    pending_states = {"pending", "idlequeued", "sending", "relayed", "relayfail", "hosting"}
+    merged_states = {"read", "cleared"}
+    out = []
+    for item, state in entries or []:
+        if mode == "pending" and state in pending_states:
+            out.append((item, state))
+        elif mode == "merged" and state in merged_states:
+            out.append((item, state))
+        elif mode == "host" and state == "reply":
+            out.append((item, state))
+    return out
+
+
+def item_time_label(item) -> str:
+    """返回消息的本地时刻 HH:MM；没有时间字段时返回空串（纯展示）。"""
+    if not isinstance(item, dict):
+        return ""
+    ts = item.get("created_at") or item.get("ts") or item.get("time")
+    try:
+        return time.strftime("%H:%M", time.localtime(float(ts)))
+    except (TypeError, ValueError, OSError):
+        return ""
 
 
 def _context_phase(entry: dict) -> str:
@@ -4292,6 +4351,15 @@ class SideQueueApp(tk.Tk):
         self._entry_ranges = []  # [(start_idx, end_idx, item, state)]
         self._size = (1180, 780)
         self._ctx_state = {"doubao": None, "title": None, "ctx": None, "bound": None, "fresh": False, "mismatch": False, "agents": []}
+        self._ctx_cache_at = 0.0
+        self._ctx_cache = None
+        self._ctx_ui_sig = None
+        self._compact_wb = False
+        self._wb_tiny = False
+        self._timeline_filter = "all"
+        self._timeline_filter_labels = {}
+        self._skills_group_filter = "all"
+        self._skills_chip_labels = {}
         self._active_agent_key = None
         self._manual_agent_key = None  # 用户在下拉里手动指定的其他 Agent；None=自动跟随当前对话
         self._forced_bind_key = None   # “刷新识别”按当前豆包对话选中的 Agent 上下文
@@ -4652,7 +4720,8 @@ class SideQueueApp(tk.Tk):
         dot_cv.pack(side="left", padx=(0, 6))
         dot_cv.create_oval(1, 1, 9, 9, fill=ACCENT, outline=ACCENT)
         tk.Label(ctx_head, text="当前会话", bg=CARD, fg=TEXT_BRIGHT, font=self._f_tag, anchor="w").pack(side="left")
-        tk.Label(ctx_head, text="LIVE", bg=CARD, fg=ACCENT, font=self._f_tiny, anchor="e").pack(side="right")
+        self.ctx_live_label = tk.Label(ctx_head, text="○ 监听检测中", bg=CARD, fg=TEXT_DIM, font=self._f_tiny, anchor="e")
+        self.ctx_live_label.pack(side="right")
         self.ctx_label = tk.Label(
             ctx_inner, text="", bg=CARD, fg=TEXT_MUTED, font=self._f_small,
             anchor="w", justify="left", wraplength=256,
@@ -4732,7 +4801,17 @@ class SideQueueApp(tk.Tk):
         tl_head = tk.Frame(inner, bg=CARD)
         tl_head.grid(row=0, column=0, columnspan=2, sticky="ew", padx=16, pady=(12, 5))
         tk.Label(tl_head, text="消息时间线", bg=CARD, fg=TEXT_BRIGHT, font=self._f_tag, anchor="w").pack(side="left")
-        tk.Label(tl_head, text="最新内容下沉 · 回执自动同步", bg=CARD, fg=TEXT_DIM, font=self._f_small, anchor="e").pack(side="right")
+        for key, title in TIMELINE_FILTERS:
+            chip = tk.Label(
+                tl_head, text=title, bg=SURFACE, fg=TEXT_MUTED, font=self._f_tiny,
+                padx=7, pady=2, bd=0, highlightthickness=0, cursor="hand2", anchor="center",
+            )
+            chip.pack(side="left", padx=(6, 0))
+            chip.bind("<Button-1>", lambda _e, k=key: self._set_timeline_filter(k))
+            chip.bind("<Enter>", lambda _e, k=key: self._hover_timeline_filter(k, True))
+            chip.bind("<Leave>", lambda _e, k=key: self._hover_timeline_filter(k, False))
+            self._timeline_filter_labels[key] = chip
+        self._style_timeline_filters()
         self.msg = tk.Text(
             inner, bg=CARD, fg=TEXT, font=self._f_body, wrap="word",
             bd=0, highlightthickness=0, padx=14, pady=4, relief="flat",
@@ -4819,21 +4898,21 @@ class SideQueueApp(tk.Tk):
         btns.columnconfigure(1, weight=1)
         btns.columnconfigure(2, weight=1)
         btn_add = RoundedButton(
-            btns, "追加需求 add", lambda: self._submit("add"), height=36, radius=11,
+            btns, "追加需求", lambda: self._submit("add"), height=36, radius=11,
             fill=PRIMARY_FILL, hover_fill=PRIMARY_HOVER, border=PRIMARY_BORDER, hover_border=ACCENT,
             fg="#EAF9FF", font=self._f_btn, outer_bg=CARD,
         )
         btn_add.configure(width=100)
         btn_add.grid(row=0, column=0, sticky="ew", padx=(0, 4))
         btn_ask = RoundedButton(
-            btns, "单独提问 ask", lambda: self._submit("ask"), height=36, radius=11,
+            btns, "单独提问", lambda: self._submit("ask"), height=36, radius=11,
             fill=SURFACE, hover_fill=BTN_HOVER, border=BORDER_STRONG, hover_border=ACCENT_BORDER,
             fg=TEXT, font=self._f_btn, outer_bg=CARD,
         )
         btn_ask.configure(width=100)
         btn_ask.grid(row=0, column=1, sticky="ew", padx=4)
         btn_stop = RoundedButton(
-            btns, "停止追加 stop", lambda: self._submit("stop"), height=36, radius=11,
+            btns, "停止追加", lambda: self._submit("stop"), height=36, radius=11,
             fill="#2B1620", hover_fill="#3B1D2A", border="#6E3947", hover_border="#B05A6A",
             fg=STOP_TEXT, font=self._f_btn, outer_bg=CARD,
         )
@@ -4854,9 +4933,19 @@ class SideQueueApp(tk.Tk):
         left_x, left_w = 16, 300
         right_x = left_x + left_w + 14
         right_w = max(300, w - right_x - 16)
-        compact = body_h < 480
+        compact = body_h < 520
+        tiny = body_h < 455
+        prev_compact = bool(getattr(self, "_compact_wb", False))
+        prev_tiny = bool(getattr(self, "_wb_tiny", False))
+        if compact != prev_compact or tiny != prev_tiny:
+            self._compact_wb = compact
+            self._wb_tiny = tiny
+            try:
+                self.after_idle(lambda: self._update_context_bar(force=True))
+            except Exception:
+                pass
         control_h = 212 if compact else 228
-        proto_h = 62 if compact else 68
+        proto_h = 64 if compact else 68
         gap = 8 if compact else 10
         ctx_h = max(112, body_h - control_h - proto_h - gap * 2)
         self.ctx_box.place(x=left_x, y=body_y, width=left_w, height=ctx_h)
@@ -4891,7 +4980,7 @@ class SideQueueApp(tk.Tk):
         left.grid(row=0, column=0, sticky="w")
         tk.Label(left, text="技能库", bg=CARD, fg=TEXT_BRIGHT, font=self._f_hero, anchor="w").pack(anchor="w")
         tk.Label(
-            left, text=f"内置 {len(self._skills)} 个技能 · 发送前自审需求并复核所选技能 · 双击列表项可手动指定",
+            left, text=f"内置 {len(self._skills)} 个技能 · 自动自审并复核 · 双击列表项手动指定",
             bg=CARD, fg=TEXT_MUTED, font=self._f_small, anchor="w",
         ).pack(anchor="w", pady=(1, 0))
         for idx, (text, cmd) in enumerate((
@@ -4925,22 +5014,81 @@ class SideQueueApp(tk.Tk):
         entry.pack(fill="both", expand=True, padx=8, pady=3)
         self.skills_search_var.trace_add("write", lambda *_a: self._populate_skills_page())
         tk.Label(bar, text="按名称 / 说明过滤 · 点击进入列表选择", bg=CARD, fg=TEXT_DIM, font=self._f_small).pack(side="right")
+        chips_box = RoundedBox(page, fill=CARD, border=BORDER, radius=16, outer_bg=BG, height=44)
+        page._glass_cards.append(chips_box)
+        self.skills_chips_box = chips_box
+        chips = tk.Frame(chips_box.inner, bg=CARD)
+        chips.pack(fill="both", expand=True, padx=12, pady=7)
+        self._skills_chip_labels = {}
+        counts = Counter(str(sk.get("group") or "") for sk in self._skills)
+        group_defs = [("all", "全部", len(self._skills))] + [
+            (g, label, counts.get(g, 0))
+            for g, label in (
+                ("uiux", "UI/UX"), ("data", "数据"), ("video", "视频"),
+                ("matt", "Matt"), ("addy", "Addy"), ("potato", "Potato"),
+                ("superpowers", "Super"), ("ponytail", "Ponytail"),
+            )
+            if counts.get(g, 0)
+        ]
+        for key, label, count in group_defs:
+            chip = tk.Label(
+                chips, text=f"{label} {count}", bg=SURFACE, fg=TEXT_MUTED, font=self._f_tiny,
+                padx=7, pady=2, bd=0, highlightthickness=0, cursor="hand2", anchor="center",
+            )
+            chip.pack(side="left", padx=(0, 6))
+            chip.bind("<Button-1>", lambda _e, k=key: self._set_skills_group_filter(k))
+            self._skills_chip_labels[key] = chip
+        self._style_skills_chips()
         box = RoundedBox(page, fill=CARD, border=BORDER, radius=20, outer_bg=BG)
         page._glass_cards.append(box)
         self.skills_box = box
         inner = box.inner
         inner.rowconfigure(0, weight=1)
-        inner.columnconfigure(0, weight=1)
+        inner.columnconfigure(0, weight=3)
+        inner.columnconfigure(1, weight=2)
+        list_wrap = tk.Frame(inner, bg=CARD)
+        list_wrap.grid(row=0, column=0, sticky="nsew", padx=(14, 0), pady=(10, 4))
+        list_wrap.rowconfigure(0, weight=1)
+        list_wrap.columnconfigure(0, weight=1)
         self.skills_listbox = tk.Listbox(
-            inner, bg=CARD, fg=TEXT, selectbackground=SELECT_BG, selectforeground=TEXT_BRIGHT,
-            activestyle="none", highlightthickness=0, bd=0, font=self._f_body, relief="flat",
+            list_wrap, bg=CARD, fg=TEXT, selectbackground=SELECT_BG, selectforeground=TEXT_BRIGHT,
+            activestyle="none", highlightthickness=0, bd=0, font=self._f_small, relief="flat",
         )
-        self.skills_listbox.grid(row=0, column=0, sticky="nsew", padx=(14, 0), pady=(10, 4))
-        self._skills_scroll = SlimScrollbar(inner, command=self.skills_listbox.yview, bg=CARD, width=8)
-        self._skills_scroll.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=12)
+        self.skills_listbox.grid(row=0, column=0, sticky="nsew")
+        self._skills_scroll = SlimScrollbar(list_wrap, command=self.skills_listbox.yview, bg=CARD, width=8)
+        self._skills_scroll.grid(row=0, column=1, sticky="ns", padx=(0, 8), pady=2)
         self.skills_listbox.configure(yscrollcommand=self._skills_scroll.set)
+        self.skills_listbox.bind("<<ListboxSelect>>", lambda _e: self._refresh_skill_detail())
         self.skills_listbox.bind("<Double-Button-1>", lambda _e: self._skills_apply_selected())
         self.skills_listbox.bind("<Return>", lambda _e: self._skills_apply_selected())
+        detail = tk.Frame(inner, bg=CARD)
+        detail.grid(row=0, column=1, sticky="nsew", padx=(12, 16), pady=(12, 6))
+        detail.columnconfigure(0, weight=1)
+        tk.Label(detail, text="技能详情", bg=CARD, fg=TEXT_DIM, font=self._f_tiny, anchor="w").pack(fill="x")
+        self.skills_detail_title = tk.Label(
+            detail, text="选择一个技能查看详情", bg=CARD, fg=TEXT_BRIGHT, font=self._f_tag,
+            anchor="w", justify="left", wraplength=240,
+        )
+        self.skills_detail_title.pack(fill="x", pady=(6, 0))
+        self.skills_detail_meta = tk.Label(
+            detail, text="", bg=CARD, fg=ACCENT_TEXT, font=self._f_small,
+            anchor="w", justify="left", wraplength=240,
+        )
+        self.skills_detail_meta.pack(fill="x", pady=(2, 0))
+        self.skills_detail_desc = tk.Label(
+            detail, text="按分组或搜索筛选后，点击左侧技能查看说明；双击或点“应用所选”指定。",
+            bg=CARD, fg=TEXT_MUTED, font=self._f_small, anchor="nw", justify="left", wraplength=240,
+        )
+        self.skills_detail_desc.pack(fill="both", expand=True, pady=(8, 0))
+        self.skills_detail_path = tk.Label(
+            detail, text="", bg=CARD, fg=TEXT_DIM, font=self._f_tiny,
+            anchor="w", justify="left", wraplength=240,
+        )
+        self.skills_detail_path.pack(fill="x", pady=(4, 0))
+        self._skills_detail_wrap_labels = [
+            self.skills_detail_title, self.skills_detail_meta,
+            self.skills_detail_desc, self.skills_detail_path,
+        ]
         self.skills_page_status = tk.Label(inner, text="", bg=CARD, fg=TEXT_MUTED, font=self._f_small, anchor="w")
         self.skills_page_status.grid(row=1, column=0, columnspan=2, sticky="ew", padx=16, pady=(2, 10))
         page.bind("<Configure>", lambda _e: self._layout_skills_page(), add="+")
@@ -4954,9 +5102,17 @@ class SideQueueApp(tk.Tk):
             return
         self.skills_header.place(x=16, y=12, width=w - 32, height=PAGE_HEADER_H)
         toolbar_y = PAGE_BODY_Y
-        box_y = toolbar_y + 56 + 8
+        chips_y = toolbar_y + 56 + 8
+        box_y = chips_y + 44 + 8
         self.skills_toolbar.place(x=16, y=toolbar_y, width=w - 32, height=56)
+        self.skills_chips_box.place(x=16, y=chips_y, width=w - 32, height=44)
         self.skills_box.place(x=16, y=box_y, width=w - 32, height=max(140, h - box_y - 12))
+        detail_wrap = max(170, (w - 32) * 2 // 5 - 32)
+        for lbl in getattr(self, "_skills_detail_wrap_labels", []):
+            try:
+                lbl.configure(wraplength=detail_wrap)
+            except Exception:
+                pass
 
     def _populate_skills_page(self) -> None:
         lb = getattr(self, "skills_listbox", None)
@@ -4968,17 +5124,69 @@ class SideQueueApp(tk.Tk):
             q = ""
         lb.delete(0, "end")
         self._skills_view = []
+        group = str(getattr(self, "_skills_group_filter", "all") or "all")
         for sk in self._skills:
+            if group != "all" and str(sk.get("group") or "") != group:
+                continue
             hay = f"{sk.get('group', '')} {sk.get('group_label', '')} {sk.get('name', '')} {sk.get('desc', '')}".lower()
             if q and q not in hay:
                 continue
             self._skills_view.append(sk)
             desc = str(sk.get("desc") or "").replace("\n", " ")
-            if len(desc) > 78:
-                desc = desc[:78] + "…"
             grp = str(sk.get("short_group") or sk.get("group_label") or sk.get("group") or "")
-            lb.insert("end", f"  [{grp}]  {sk.get('name', '')}  —  {desc}")
+            lb.insert("end", f"  [{grp}]  {sk.get('name', '')}")
+        self._refresh_skill_detail()
         self._update_skills_page_status()
+
+    def _style_skills_chips(self) -> None:
+        active_key = str(getattr(self, "_skills_group_filter", "all") or "all")
+        for key, chip in getattr(self, "_skills_chip_labels", {}).items():
+            active = key == active_key
+            try:
+                chip.configure(bg=ACCENT_BG if active else SURFACE, fg=ACCENT_TEXT if active else TEXT_MUTED)
+            except Exception:
+                pass
+
+    def _set_skills_group_filter(self, key: str) -> None:
+        if key == str(getattr(self, "_skills_group_filter", "all") or "all"):
+            return
+        self._skills_group_filter = key
+        self._style_skills_chips()
+        self._populate_skills_page()
+
+    def _refresh_skill_detail(self) -> None:
+        lb = getattr(self, "skills_listbox", None)
+        title = getattr(self, "skills_detail_title", None)
+        meta = getattr(self, "skills_detail_meta", None)
+        desc = getattr(self, "skills_detail_desc", None)
+        path = getattr(self, "skills_detail_path", None)
+        if lb is None or title is None or meta is None or desc is None or path is None:
+            return
+        try:
+            sel = lb.curselection()
+        except Exception:
+            sel = ()
+        if not sel or sel[0] >= len(getattr(self, "_skills_view", []) or []):
+            title.configure(text="选择一个技能查看详情", fg=TEXT_BRIGHT)
+            meta.configure(text="")
+            desc.configure(text="按分组或搜索筛选后，点击左侧技能查看说明；双击或点“应用所选”指定。")
+            path.configure(text="")
+            return
+        sk = self._skills_view[sel[0]]
+        title.configure(text=str(sk.get("name") or "未命名技能"), fg=TEXT_BRIGHT)
+        group_label = str(sk.get("group_label") or sk.get("group") or "未分组")
+        meta.configure(text=f"{group_label} · {sk.get('id') or ''}")
+        desc.configure(text=str(sk.get("desc") or "（暂无说明）"))
+        raw_path = str(sk.get("path") or "").strip()
+        rel = ""
+        if raw_path:
+            try:
+                rel = str(Path(raw_path).resolve().relative_to(base_dir().resolve())).replace("\\", "/")
+            except Exception:
+                rel = Path(raw_path).name
+            if rel.startswith("side_skills/"):
+                rel = rel[len("side_skills/"):]
+        path.configure(text=(f"技能文件：{rel}" if rel else ""))
 
     def _skills_apply_selected(self) -> None:
         lb = getattr(self, "skills_listbox", None)
@@ -5024,6 +5232,49 @@ class SideQueueApp(tk.Tk):
         except Exception:
             pass
 
+    def _diagnostic_text(self) -> str:
+        now = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+        lines = [f"Agent Harness 诊断信息", f"时间：{now}"]
+        try:
+            st = self._host.store.stats()
+            lines.append(
+                "宿主库：消息 {total} · 待处理 {queued} · 已送达 {delivered} · 已复述 {echoed} · "
+                "完成 {done} · 失败 {failed} · 撤回 {retracted} · 事件 {events}".format(
+                    total=st.get("total", 0), queued=st.get("queued", 0), delivered=st.get("delivered", 0),
+                    echoed=st.get("echoed", 0), done=st.get("done", 0), failed=st.get("failed", 0),
+                    retracted=st.get("retracted", 0), events=st.get("events", 0),
+                )
+            )
+        except Exception as exc:
+            lines.append(f"宿主库：不可用（{_short(str(exc), 60)}）")
+        try:
+            live_state, live_detail = self._live_state()
+            lines.append(f"旁路监听：{live_state}（{live_detail}）")
+        except Exception:
+            pass
+        try:
+            lines.append(f"当前页面：{getattr(self, '_current_page', '')} · 时间线筛选：{getattr(self, '_timeline_filter', 'all')}")
+            lines.append(f"技能：{len(getattr(self, '_skills', []) or [])} · 列表筛选分组：{getattr(self, '_skills_group_filter', 'all')}")
+            lines.append(f"旁路队列：{len(getattr(self, '_pending_prev', []) or [])} · 回执：{len(getattr(self, '_replies', []) or [])} · 归档：{len(getattr(self, '_archive', []) or [])}")
+            st_ctx = getattr(self, '_ctx_state', {}) or {}
+            lines.append(
+                "上下文：fresh={fresh} · mismatch={mismatch} · 发现 Agent={agents}".format(
+                    fresh=bool(st_ctx.get("fresh")), mismatch=bool(st_ctx.get("mismatch")),
+                    agents=len(st_ctx.get("agents") or []),
+                )
+            )
+        except Exception:
+            pass
+        lines.append("说明：停止追加仅撤回尚未并入的旁路消息，不会停止豆包桌面端里的任务。")
+        return "\n".join(lines)
+
+    def _copy_diagnostics(self) -> None:
+        try:
+            self._copy_text(self._diagnostic_text())
+            self._set_status("诊断信息已复制到剪贴板")
+        except Exception as exc:
+            self._set_status(f"复制诊断失败：{_short(str(exc), 60)}", error=True)
+
     def _build_logs_page(self, page) -> None:
         header = RoundedBox(page, fill=CARD, border=BORDER, radius=20, outer_bg=BG, height=PAGE_HEADER_H)
         page._glass_cards.append(header)
@@ -5038,13 +5289,20 @@ class SideQueueApp(tk.Tk):
             left, text="Harness 状态机 · 消息投递与事件审计（只读）",
             bg=CARD, fg=TEXT_MUTED, font=self._f_small, anchor="w",
         ).pack(anchor="w", pady=(1, 0))
+        diag = RoundedButton(
+            head, "复制诊断", self._copy_diagnostics, height=32, radius=10,
+            fill=SURFACE, hover_fill=BTN_HOVER, border=BORDER_STRONG, hover_border=ACCENT_BORDER,
+            fg=TEXT_MUTED, font=self._f_small, outer_bg=CARD,
+        )
+        diag.configure(width=88)
+        diag.grid(row=0, column=1, sticky="e", padx=(0, 8))
         refresh = RoundedButton(
             head, "↻ 刷新日志", lambda: self._refresh_logs_page(force=True), height=32, radius=10,
             fill=SURFACE, hover_fill=BTN_HOVER, border=BORDER_STRONG, hover_border=ACCENT_BORDER,
             fg=ACCENT_TEXT, font=self._f_small, outer_bg=CARD,
         )
         refresh.configure(width=96)
-        refresh.grid(row=0, column=1, sticky="e")
+        refresh.grid(row=0, column=2, sticky="e")
         stats_box = RoundedBox(page, fill=SURFACE, border=BORDER, radius=16, outer_bg=BG, height=48)
         page._glass_cards.append(stats_box)
         self.logs_stats_box = stats_box
@@ -5199,16 +5457,16 @@ class SideQueueApp(tk.Tk):
         usage = tk.Label(
             card_usage,
             text=(
-                "1. 在工作台选择目标 Agent，输入文字或添加图片。\n"
+                "1. 选目标 Agent，输入文字或添加图片。\n"
                 "2. 发送前自动自审需求、匹配并复核技能。\n"
-                "3. 运行中作为新消息并入；空闲时在该会话新建任务。\n"
-                "4. 豆包 Agent 按四步协议：复述、自审、逐步自述、全过程自述。\n"
-                "5. Ctrl+Enter 追加 · Ctrl+Shift+Enter 单独提问\n"
-                "6. Ctrl+V 粘贴图片 · 也可直接把图片拖入窗口"
+                "3. 运行中作为新消息并入；空闲时新建任务。\n"
+                "4. 四步协议：复述、自审、逐步自述、全过程。\n"
+                "5. 停止追加只撤回未并入消息。\n"
+                "6. 不会停止豆包桌面端里的任务。"
             ),
-            bg=CARD, fg=TEXT, font=self._f_small, anchor="w", justify="left", wraplength=380,
+            bg=CARD, fg=TEXT, font=self._f_small, anchor="nw", justify="left", wraplength=380,
         )
-        usage.pack(fill="x", padx=16, pady=(0, 14))
+        usage.pack(fill="x", padx=16, pady=(0, 8))
         self._settings_wrap_labels.append(usage)
         card_about = self._settings_card(page, 1, 1, "关于")
         about = tk.Label(
@@ -5486,7 +5744,17 @@ class SideQueueApp(tk.Tk):
             entry["task"] = "当前对话运行中任务（自动识别）"
         entry["progress"] = {"step": "检测到豆包会话运行中 · 自动识别"}
 
-    def _resolve_context(self) -> dict:
+    def _invalidate_context_cache(self) -> None:
+        self._ctx_cache = None
+        self._ctx_cache_at = 0.0
+
+    def _resolve_context(self, force: bool = False) -> dict:
+        now = time.time()
+        if not force:
+            cache = getattr(self, "_ctx_cache", None)
+            cache_at = getattr(self, "_ctx_cache_at", 0.0)
+            if cache is not None and (now - cache_at) < CONTEXT_CACHE_SEC:
+                return dict(cache)
         doubao = find_doubao_window()
         raw_title = str(doubao.get("title") or "").strip() if doubao else ""
         title = str(doubao.get("conversation") or "").strip() if doubao else ""
@@ -5499,7 +5767,6 @@ class SideQueueApp(tk.Tk):
         else:
             alive, count = doubao_process_alive()
             software = {"alive": alive, "window": False, "minimized": False, "count": count, "title": ""}
-        now = time.time()
         self._prune_auto_session_contexts(now)
         try:
             entries, pointer = load_contexts()
@@ -5547,11 +5814,57 @@ class SideQueueApp(tk.Tk):
         mismatch = False
         if fresh and bound and title and match_mode == "manual-select":
             mismatch = False
-        return {
+        result = {
             "doubao": doubao, "title": title or None, "raw_title": raw_title,
             "software": software, "match_mode": match_mode,
             "ctx": ctx, "bound": bound, "fresh": fresh, "mismatch": mismatch, "agents": entries,
         }
+        self._ctx_cache = result
+        self._ctx_cache_at = time.time()
+        return dict(result)
+
+    def _live_state(self) -> tuple[str, str]:
+        """读取 side_live/*.json 最新心跳，返回（短状态，详情）。"""
+        newest = 0.0
+        try:
+            live_dir = base_dir() / "side_live"
+            if live_dir.is_dir():
+                for p in live_dir.glob("*.json"):
+                    try:
+                        mt = p.stat().st_mtime
+                        if mt > newest:
+                            newest = mt
+                    except OSError:
+                        pass
+        except Exception:
+            newest = 0.0
+        if newest <= 0:
+            return "○ 监听未启动", "未发现 side_live 心跳文件"
+        age = max(0.0, time.time() - newest)
+        if age <= 2.5:
+            return "● LIVE", f"心跳 {age:.1f}s 前"
+        if age <= 8.0:
+            return f"● 心跳 {int(age)}s", f"心跳 {age:.1f}s 前"
+        return "○ 监听已离线", f"最后心跳 {int(age)}s 前"
+
+    def _update_ctx_live_label(self) -> None:
+        lbl = getattr(self, "ctx_live_label", None)
+        if lbl is None:
+            return
+        try:
+            text, detail = self._live_state()
+        except Exception:
+            text, detail = "○ 监听未知", ""
+        fg = ACCENT if text == "● LIVE" else (AMBER if text.startswith("●") else TEXT_DIM)
+        sig = (text, fg, detail)
+        if sig == getattr(self, "_ctx_live_sig", None):
+            return
+        self._ctx_live_sig = sig
+        self._ctx_live_detail = detail
+        try:
+            lbl.configure(text=text, fg=fg)
+        except Exception:
+            pass
 
     @staticmethod
     def _age_text(age) -> str:
@@ -5684,9 +5997,9 @@ class SideQueueApp(tk.Tk):
         else:
             side.set_connection(False, "未检测到 · 等待启动")
 
-    def _update_context_bar(self) -> None:
+    def _update_context_bar(self, force: bool = True) -> None:
         old_mode = self._pending_mode()
-        state = self._resolve_context()
+        state = self._resolve_context(force=force)
         self._ctx_state = state
         if self._pending_mode() != old_mode and getattr(self, "_pending_prev", None):
             self.render(self._pending_prev)
@@ -5747,31 +6060,60 @@ class SideQueueApp(tk.Tk):
                 f"线程 {_short(thread, 24) or '—'}",
                 f"任务 {_short(bound.get('task') or '—', 24)}",
             ]
+            compact_wb = bool(getattr(self, "_compact_wb", False))
+            tiny_wb = bool(getattr(self, "_wb_tiny", False))
+            if compact_wb:
+                lines = lines[:3]
             try:
                 box_w = int(self.ctx_box.winfo_width())
             except Exception:
                 box_w = 0
             wrap = max(180, (box_w if box_w > 60 else 270) - 26)
-            self.ctx_label.configure(text="\n".join(lines), fg=fg, wraplength=wrap)
-            self.ctx_label.pack_configure(pady=(6, 0))
             status_text, status_color, bar_color = self._status_display(bound, state["fresh"])
-            self.ctx_status_label.configure(text=f"状态 ● {status_text}", fg=status_color)
             prog = self.parse_progress(bound)
-            self.ctx_progress_label.configure(text=prog["label"], fg=TEXT_MUTED)
-            self.ctx_bar.set_value(None if prog["percent"] is None else prog["percent"] / 100.0, color=bar_color)
-            self.ctx_step_label.configure(text=f"当前步骤 {prog['step']}")
+            ui_sig = (
+                "bound", compact_wb, tiny_wb, fg, wrap, "\n".join(lines), status_text, status_color,
+                prog["label"], prog["percent"], bar_color, prog["step"],
+            )
+            if ui_sig != getattr(self, "_ctx_ui_sig", None):
+                self._ctx_ui_sig = ui_sig
+                self.ctx_label.configure(text="\n".join(lines), fg=fg, wraplength=wrap)
+                self.ctx_label.pack_configure(pady=(6, 0))
+                self.ctx_status_label.configure(text=f"状态 ● {status_text}", fg=status_color)
+                self.ctx_progress_label.configure(text=prog["label"], fg=TEXT_MUTED)
+                self.ctx_bar.set_value(None if prog["percent"] is None else prog["percent"] / 100.0, color=bar_color)
+                self.ctx_step_label.configure(text=f"当前步骤 {prog['step']}")
             self._show_ctx_progress(True)
+            if tiny_wb:
+                if self.ctx_bar.winfo_ismapped():
+                    self.ctx_bar.pack_forget()
+                if self.ctx_step_label.winfo_ismapped():
+                    self.ctx_step_label.pack_forget()
+            else:
+                if not self.ctx_bar.winfo_ismapped():
+                    if self.ctx_step_label.winfo_ismapped():
+                        self.ctx_bar.pack(fill="x", padx=12, pady=(5, 0), before=self.ctx_step_label)
+                    else:
+                        self.ctx_bar.pack(fill="x", padx=12, pady=(5, 0))
+                if compact_wb:
+                    if self.ctx_step_label.winfo_ismapped():
+                        self.ctx_step_label.pack_forget()
+                elif not self.ctx_step_label.winfo_ismapped():
+                    self.ctx_step_label.pack(fill="x", padx=12, pady=(4, 6))
         else:
             try:
                 box_w = int(self.ctx_box.winfo_width())
             except Exception:
                 box_w = 0
             wrap = max(180, (box_w if box_w > 60 else 270) - 26)
-            self.ctx_label.configure(
-                text=f"{sw_text}\nAgent 上下文：未绑定\n等待运行中的 Agent 写入 side_context.json",
-                fg=TEXT_DIM, wraplength=wrap,
-            )
-            self.ctx_label.pack_configure(pady=(6, 6))
+            ui_sig = ("unbound", wrap, sw_text)
+            if ui_sig != getattr(self, "_ctx_ui_sig", None):
+                self._ctx_ui_sig = ui_sig
+                self.ctx_label.configure(
+                    text=f"{sw_text}\nAgent 上下文：未绑定\n等待运行中的 Agent 写入 side_context.json",
+                    fg=TEXT_DIM, wraplength=wrap,
+                )
+                self.ctx_label.pack_configure(pady=(6, 6))
             self._show_ctx_progress(False)
         self._update_target_btn(state)
 
@@ -5802,7 +6144,8 @@ class SideQueueApp(tk.Tk):
             self._forced_bind_key = None
             self._forced_title = None
         self._active_agent_key = None
-        self._update_context_bar()
+        self._invalidate_context_cache()
+        self._update_context_bar(force=True)
         bound = (self._ctx_state or {}).get("bound") or {}
         sw_info = (self._ctx_state or {}).get("software") or {}
         if chosen is not None:
@@ -5845,8 +6188,11 @@ class SideQueueApp(tk.Tk):
         else:
             text = "目标：自动跟随当前对话（暂无运行上下文）▾"
         try:
-            self.target_btn.configure(text=text)
-            self.target_count_label.configure(text=f"{len(entries)} 个可发送 Agent" if entries else "")
+            if self.target_btn.cget("text") != text:
+                self.target_btn.configure(text=text)
+            count_text = f"{len(entries)} 个可发送 Agent" if entries else ""
+            if self.target_count_label.cget("text") != count_text:
+                self.target_count_label.configure(text=count_text)
         except Exception:
             pass
 
@@ -5900,7 +6246,7 @@ class SideQueueApp(tk.Tk):
         self._forced_bind_key = None
         self._forced_title = None
         self._active_agent_key = None
-        self._update_context_bar()
+        self._update_context_bar(force=True)
         state = self._ctx_state or {}
         bound = state.get("bound") or {}
         if _context_key(bound) == key:
@@ -7604,28 +7950,27 @@ class SideQueueApp(tk.Tk):
             self._order_dirty = True
 
     def render(self, pending: list) -> None:
-        rows = []
-        for idx, a in enumerate(self._archive):
-            seq = a.get("_seq")
-            if not isinstance(seq, int):
-                seq = 10 ** 12 + idx
-            rows.append((seq, 0, idx, a["item"], a["state"]))
-        orders = list(getattr(self, "_pending_orders", []) or [])
+        try:
+            prev_top, prev_bottom = self.msg.yview()
+            was_at_bottom = prev_bottom >= 0.999 or (prev_top <= 0.001 and prev_bottom >= 0.999)
+        except Exception:
+            prev_top, was_at_bottom = 0.0, True
         active = self._task_active_for_merge()
-        for idx, it in enumerate(pending):
-            seq = orders[idx] if idx < len(orders) else 10 ** 12 + 100000 + idx
-            rows.append((seq, 1, idx, it, "pending" if active else "idlequeued"))
-        reply_orders = list(getattr(self, "_reply_orders", []) or [])
-        for idx, it in enumerate(self._replies):
-            seq = reply_orders[idx] if idx < len(reply_orders) else 10 ** 12 + 200000 + idx
-            rows.append((seq, 2, idx, it, "reply"))
-        rows.sort(key=lambda r: (r[0], r[1], r[2]))
-        entries = [(r[3], r[4]) for r in rows]
+        all_entries = project_timeline_state(
+            pending, self._replies, self._archive, active,
+            getattr(self, "_pending_orders", []) or [],
+            getattr(self, "_reply_orders", []) or [],
+        )
+        filter_mode = str(getattr(self, "_timeline_filter", "all") or "all")
+        entries = filter_timeline_entries(all_entries, filter_mode)
         self.msg.configure(state="normal")
         self.msg.delete("1.0", "end")
         self._entry_ranges = []
-        if not entries:
+        if not all_entries:
             self.msg.insert("end", "暂无旁路消息\n发送后立即写入旁路通道，由 Agent 在下一步并入当前任务", "empty")
+        elif not entries:
+            filter_name = dict(TIMELINE_FILTERS).get(filter_mode, "当前筛选")
+            self.msg.insert("end", f"暂无“{filter_name}”消息\n切换筛选查看全部时间线", "empty")
         else:
             for i, (item, state) in enumerate(entries):
                 kind, content = self._normalize(item)
@@ -7677,9 +8022,11 @@ class SideQueueApp(tk.Tk):
                     kind_tag = "tag_done"
                     state_text, state_tag, content_tag = "已清除", "state_done", "content_done"
                 start = "1.0" if i == 0 else self.msg.index("end-1c")
+                tm = item_time_label(item)
+                state_line = state_text + (f" · {tm}" if tm else "")
                 self.msg.insert("end", f"{i + 1:02d}  ", "idx")
                 self.msg.insert("end", f"● {label}", kind_tag)
-                self.msg.insert("end", f"   {state_text}", state_tag)
+                self.msg.insert("end", f"   {state_line}", state_tag)
                 self.msg.insert("end", "\n")
                 skill_name = str(item.get("skill_name") or "").strip() if isinstance(item, dict) else ""
                 skill_group = str(item.get("skill_group") or "").strip() if isinstance(item, dict) else ""
@@ -7704,14 +8051,53 @@ class SideQueueApp(tk.Tk):
                     self.msg.insert("end", "\n")
         self.msg.configure(state="disabled")
         self.msg.update_idletasks()
-        self.msg.see("end")
-        self.msg.yview_moveto(1.0)
-        self.after_idle(self._scroll_to_bottom)
+        if was_at_bottom and entries:
+            self.msg.see("end")
+            self.msg.yview_moveto(1.0)
+            self.after_idle(self._scroll_to_bottom)
+            try:
+                self.after(90, self._scroll_to_bottom)
+            except Exception:
+                pass
+        elif entries:
+            self.msg.yview_moveto(max(0.0, min(1.0, prev_top)))
+        else:
+            self.msg.yview_moveto(0.0)
+        if filter_mode == "all":
+            self.count_label.configure(text=f"{len(all_entries)} 条")
+        else:
+            self.count_label.configure(text=f"{len(entries)} / {len(all_entries)} 条")
+
+    def _style_timeline_filters(self) -> None:
+        active = str(getattr(self, "_timeline_filter", "all") or "all")
+        for key, chip in getattr(self, "_timeline_filter_labels", {}).items():
+            is_on = key == active
+            try:
+                chip.configure(bg=ACCENT_BG if is_on else SURFACE, fg=ACCENT_TEXT if is_on else TEXT_MUTED)
+            except Exception:
+                pass
+
+    def _hover_timeline_filter(self, key: str, entering: bool) -> None:
+        chip = getattr(self, "_timeline_filter_labels", {}).get(key)
+        if chip is None:
+            return
+        active = key == str(getattr(self, "_timeline_filter", "all") or "all")
         try:
-            self.after(90, self._scroll_to_bottom)
+            if active:
+                chip.configure(bg=ACCENT_BG, fg=ACCENT_TEXT)
+            else:
+                chip.configure(bg=SURFACE if not entering else BTN_HOVER, fg=TEXT_MUTED if not entering else TEXT)
         except Exception:
             pass
-        self.count_label.configure(text=f"{len(entries)} 条")
+
+    def _set_timeline_filter(self, key: str) -> None:
+        if key not in {k for k, _ in TIMELINE_FILTERS}:
+            return
+        if key == str(getattr(self, "_timeline_filter", "all") or "all"):
+            return
+        self._timeline_filter = key
+        self._style_timeline_filters()
+        self.render(getattr(self, "_pending_prev", []) or [])
 
     def _scroll_to_bottom(self) -> None:
         try:
@@ -7820,11 +8206,15 @@ class SideQueueApp(tk.Tk):
             except Exception:
                 pass
             self.refresh_from_disk()
-            self._update_context_bar()
+            self._update_context_bar(force=False)
             now = time.time()
             if now - getattr(self, "_host_ui_at", 0.0) >= 1.5:
                 self._host_ui_at = now
                 self._update_host_label()
+                try:
+                    self._update_ctx_live_label()
+                except Exception:
+                    pass
                 page = getattr(self, "_current_page", "")
                 try:
                     if page == "logs":

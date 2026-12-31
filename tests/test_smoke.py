@@ -1,4 +1,6 @@
 # -*- coding: utf-8 -*-
+import ast
+import hashlib
 import json
 import sys
 import unittest
@@ -90,6 +92,81 @@ class SmokeTests(unittest.TestCase):
         self.assertNotIn("C:\\VurkisNative", text)
         self.assertNotIn("E:\\VURKIS", text)
         self.assertIn("<VURKIS_REPO>", text)
+
+    def test_timeline_projection_and_filters(self):
+        now = 1700000000.0
+        archive = [
+            {"item": {"content": "A", "created_at": now}, "state": "read", "_seq": 1},
+            {"item": {"content": "D"}, "state": "cleared", "_seq": 4},
+        ]
+        pending = [{"content": "B", "created_at": now}]
+        replies = [{"content": "C", "ts": now}]
+        rows = self.sp.project_timeline_state(pending, replies, archive, True, [3], [5])
+        self.assertEqual([(r[0].get("content"), r[1]) for r in rows], [
+            ("A", "read"), ("B", "pending"), ("D", "cleared"), ("C", "reply"),
+        ])
+        idle_rows = self.sp.project_timeline_state(pending, [], [], False, [3], [])
+        self.assertEqual(idle_rows, [(pending[0], "idlequeued")])
+        self.assertEqual(
+            self.sp.filter_timeline_entries(rows, "pending"),
+            [(pending[0], "pending")],
+        )
+        self.assertEqual(
+            [i.get("content") for i, _ in self.sp.filter_timeline_entries(rows, "merged")],
+            ["A", "D"],
+        )
+        self.assertEqual(
+            [i.get("content") for i, _ in self.sp.filter_timeline_entries(rows, "host")],
+            ["C"],
+        )
+        self.assertEqual(self.sp.filter_timeline_entries(rows, "all"), rows)
+        self.assertRegex(self.sp.item_time_label({"created_at": now}), r"^\d{2}:\d{2}$")
+        self.assertEqual(self.sp.item_time_label({"created_at": "bad"}), "")
+        self.assertEqual(self.sp.item_time_label("not-a-dict"), "")
+
+    def test_ui_upgrade_markers_and_no_english_button_suffix(self):
+        src = (ROOT / "side_panel.py").read_text(encoding="utf-8")
+        for old in ("追加需求 add", "单独提问 ask", "停止追加 stop"):
+            self.assertNotIn(old, src)
+        for marker in (
+            "ctx_live_label", "_update_ctx_live_label", "project_timeline_state",
+            "_set_timeline_filter", "_skills_group_filter", "_refresh_skill_detail",
+            "_copy_diagnostics", "不会停止豆包桌面端里的任务",
+        ):
+            self.assertIn(marker, src)
+
+    def test_protected_merge_pipeline_ast_unchanged(self):
+        src = (ROOT / "side_panel.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        expected = {
+            "queue_item_matches_bound": "5526df9ea277621af60c13e5645556c63b6d939a3fd890b8110925c73dee10ee",
+            "filter_queue_for_stop": "d2f89c0e82f92983ad88ebbe5757cfa8d9d2836b1110f2e36b91c26e76cc9221",
+            "_submit": "47b2217bcde8585445249ea4b1a3ac960c9668499ade526d691085619329f470",
+            "_process_next_submit": "870040db3b02651a7abc273411d43e08ab5a6443cab323739c58d2aefd436253",
+            "_submit_content": "8da7ccdebe1c18204ef57f74a66a5d9d1158b5eec47be304e2a017c2ec68eb2c",
+            "_queue_into_running": "4de15857aaed2b19e110a5b7a0333f1dd62ec1f36bb16edc5d713d5880edaeaa",
+            "_stop_appending_to_running": "fe311e9fd1bb3530cd30b072846cbf4872bc25a84b4ebfb851a97e8a12a9f07f",
+            "_task_active_for_merge": "776ca2705b5efa52a29991af26af4d0d1b5618e11c988c32d960c7813f11a23c",
+            "_cancel_pending_submits_for_stop": "252b6dd8effe7a5c771b9326711853ac8c3c04b8ce4d84770cde060ac6b2fca3",
+            "_submit_doubao_real": "2f869ac7f201f5866c9dd4a620ec067aa2e7766aa94a9d9e5f49abbec01f3725",
+        }
+        got = {}
+        for node in tree.body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in expected:
+                got[node.name] = hashlib.sha256(ast.dump(node, include_attributes=False).encode()).hexdigest()
+            elif isinstance(node, ast.ClassDef) and node.name == "SideQueueApp":
+                for sub in node.body:
+                    if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)) and sub.name in expected:
+                        got[sub.name] = hashlib.sha256(ast.dump(sub, include_attributes=False).encode()).hexdigest()
+        self.assertEqual(got, expected)
+        self.assertEqual(
+            hashlib.sha256((ROOT / "harness_core.py").read_bytes()).hexdigest(),
+            "7e86fe8d2a1589da21476332724684607603ae163b9c69814674e50ccb6cdb63",
+        )
+        self.assertEqual(
+            hashlib.sha256((ROOT / "side_agent_poll.py").read_bytes()).hexdigest(),
+            "d6d1d917b7009b071f1cff0d38e45b43473ec71c7a00a7e9e6ea8f45a8507bee",
+        )
 
     def test_stop_button_is_local_only(self):
         import harness_core as hc

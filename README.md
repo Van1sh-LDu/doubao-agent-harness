@@ -1,146 +1,125 @@
-# 豆包的 Agent 实时旁路输入工具（Agent Harness）
+# DBAgent Harness
 
-如果你每天都在高强度用豆包干活、做东西，这个软件就是专门给你准备的辅助工具：**只要豆包电脑版里已经有一个正在运行的任务，你就可以在侧边窗里把临时想到的新要求、新问题实时并进当前任务，不打断、不暂停、不重启，也不用另起一个任务。** 它是日常高强度使用豆包进行工作与制作场景下最适配、最适合的实时并行追加辅助工具。
+豆包的 Agent 实时旁路输入工具（Agent Harness）。面向 Windows 的豆包电脑版旁路工作台：在侧边窗提交追加需求或提问，内容随当前运行任务的下一次工具结果回传实时并入同一个任务，不打断、不暂停、不重启，也不另起任务。
+
+## 界面
+
+![DBAgent Harness 工作台 · 浅色暖纸主题](docs/screenshots/workbench-light.png)
+
+*工作台：当前会话、实时时间线、投递控制与四步自述协议。*
+
+![DBAgent Harness 工作台 · 深色暖墨主题](docs/screenshots/workbench-dark.png)
+
+*深色暖墨主题：实时并入进度与技能信息。*
+
+![DBAgent Harness 技能库](docs/screenshots/skills-dark.png)
+
+*技能库：内置 257 个技能，自动识别与手动指定共用一套路由。*
 
 ## 使用前提
 
-- **豆包电脑版里已经有一个正在运行的任务**，并且该任务支持在步骤边界调用 `side_agent_poll --watch`。
-- 本软件用于把**追加需求和提问实时并行追加到当前正在运行的任务**，不是任务启动器。
-- 如果没有正在运行的任务可接入，消息不会伪造为“已并入”，只会安全留在本地队列中。
+- **豆包电脑版中已经有一个正在运行的任务**；本软件用于实时并行追加到当前运行任务，不是任务启动器。
+- 首次使用需为豆包客户端 `entry-moa/main.js` 应用工具结果注入补丁并重建 `JSRuntime_Service_Moa` worker，详见 [docs/REALTIME_PIPELINE.md](docs/REALTIME_PIPELINE.md)。
+- 没有正在运行的任务可接入时，消息留在本机实时注入桥等待下一次工具回传，不会伪造“已并入”。
 
-## 快速开始
+## 下载与运行
+
+- **Release 下载**：从 [GitHub Releases](https://github.com/Van1sh-LDu/doubao-agent-harness/releases/latest) 下载 `DBAgent-Harness-Setup-win64.exe`，支持 Windows 10/11 x64 与豆包电脑版。
+- **源码运行**：
 
 ```powershell
-# 1. 安装运行依赖（Python 3.12+，Windows 10 / 11）
 python -m pip install -r requirements.txt
-
-# 可选：启用语音输入时编译本机听写辅助程序
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /out:WinRtSpeech.exe /r:System.Speech.dll WinRtSpeech.cs
-
-# 2. 启动侧边窗
 python side_panel.py
 ```
 
-## 三个按钮怎么用
+- **实时通道接入**：侧边窗启动后在本机 `127.0.0.1:47831` 提供实时注入桥；豆包桌面端本地工具运行时入口 `entry-moa/main.js` 在工具结果上传前接入 `/ah_inject/next` 与 `/ah_inject/ack`，并重建 `JSRuntime_Service_Moa` worker 使补丁生效。补丁脚本与接口说明见 [docs/REALTIME_PIPELINE.md](docs/REALTIME_PIPELINE.md)。
 
-| 按钮 | 作用 | 会不会发给正在运行的任务 | 会不会影响豆包任务 |
-| --- | --- | --- | --- |
-| **追加需求** | 把文字/图片需求实时并行并进当前运行任务，消息自带复述要求、自审、逐步自述、全过程自述四步协议 | 会，写入 `side_queue.json`，由当前任务在步骤边界读取 | 不打断、不暂停、不重启 |
-| **单独提问** | 把一个问题实时并行送进当前运行任务，同样自带四步协议，由当前任务在步骤边界回答 | 会，写入 `side_queue.json` | 不打断、不暂停、不重启 |
-| **停止追加**（原“停止任务”按钮） | 只停止侧边窗继续向当前运行任务追加：取消尚未发出的内容并回填输入框，撤回当前任务还没被读取的队列消息 | 不会，不写入任务停止指令 | **不会停止、暂停或中断豆包桌面端里的任务，任务继续运行** |
+## 使用方式
 
-> “停止追加”只作用于侧边窗和本地推送队列；已经并入宿主任务、正在执行的内容无法撤回。它不会操作豆包窗口，也不会停止豆包任务。
+1. 确认豆包电脑版里已有正在运行的任务，打开侧边窗并绑定当前任务。
+2. 输入文字或添加图片（每张 ≤25 MB、最多 6 张），点击「追加需求」或「单独提问」。
+3. 时间线展示投递阶段：等待豆包接收 → 豆包已收到 → 已并入当前任务 → 已开始执行 → 已执行完毕；宿主在主对话输出四步后回写 `--host-echo`，侧边窗同步核验结果。
+4. 点击「停止追加」只取消侧边窗待发内容与尚未被消费的实时通道条目；它不会停止、暂停或中断豆包桌面端里的任务，任务继续运行。
 
-## 怎么用
+| 按钮 | 作用 | 是否影响当前豆包任务 |
+| --- | --- | --- |
+| **追加需求** | 把文字/图片需求送入实时注入桥，随当前任务下一次工具结果回传并入同一任务 | 不打断、不暂停、不重启 |
+| **单独提问** | 把问题送入同一实时通道，不另起任务 | 不打断、不暂停、不重启 |
+| **停止追加** | 只取消侧边窗待发内容并撤回未消费条目 | 不会停止、暂停或中断豆包桌面端里的任务 |
 
-### 1. 确认任务正在运行，在侧边窗提交追加需求或提问
+附加能力：浅色暖纸 / 深色暖墨主题；本地技能路由（257 个内置技能，无匹配时不硬套兜底技能）；图片清单透传并要求宿主读取原图；内置工程规范；四步自述自动核验与缺项自动补提。
 
-- 先确认豆包电脑版中已有正在运行的任务；这是使用本工具进行实时并行追加的前提。
-- 打开侧边窗后，目标 Agent 默认自动跟随当前活跃任务，也可以在顶部手动选择正在运行的 Agent / 线程。
-- 在输入区填写需求或问题，点击「追加需求」或「单独提问」；运行中只走后台旁路队列，不触碰豆包主界面。
-- 支持拖入、粘贴或选择图片（≤25 MB、最多 6 张）；语音输入需先按上方命令编译 `WinRtSpeech.exe` 并放在侧边窗同目录。
-- 想中止继续追加时点「停止追加」：取消待发送内容，并撤回当前任务尚未被读取的追加消息；**豆包任务本身不受影响**。
-
-### 2. 让正在运行的任务接入实时并行追加
-
-正在运行的任务在每个步骤边界运行一次阻塞读取（把参数替换为当前任务自己的上下文）：
-
-```powershell
-python side_agent_poll.py --watch 20 `
-  --context-file "agent_contexts\auto_session_xxx.json" `
-  --agent-id m_xxx --thread 1234567890
-```
-
-- 有匹配消息时输出 `NEW [{...}]`，其中 `host_text` 是应带入当前任务执行的完整指令（四步协议 + 用户原文 + 适配技能路径）。
-- 宿主在当前对话可见地输出四步内容，然后继续当前任务。
-- 其他命令：`--drain` 读取 `side_feed.json` 新事件；`--echo <msg_id>` / `--host-echo <msg_id> <text>` 把回执写回侧窗。
-
-### 3. 技能库、运行日志与设置
-
-- **技能库**：浏览 257 个内置技能，支持按分组筛选与手动指定技能。
-- **运行日志**：查看后台队列、宿主回执与错误信息，便于排查接入状态。
-- **设置**：配置可选的联网复核、数据清理与界面选项；API Key 只保存在本机 `%LOCALAPPDATA%\SidePanel\skill_router.json`。
-
-## 专业说明
-
-本软件是面向 Windows 的实时并行追加工作台（Agent Harness），核心术语定义如下：
-
-- **实时并行追加（并入运行中任务）**：前提是已有一个正在运行的任务；侧边窗提交的追加需求和提问在不打断、不暂停、不重启当前任务的前提下，由当前任务在步骤边界接收并继续执行。它是同一个运行中任务的实时并入，不是另起新任务，也不是多开任务并行。
-- **后台旁路队列**：实现机制，通过 `side_queue.json` 把追加消息交给正在运行的任务，不操作豆包界面；“旁路”仅指通信通道。
-- **四步强制协议**：每条追加/提问默认要求宿主在豆包主对话中可见地输出 `复述要求 → 自审 → 逐步自述 → 全过程自述`，而不是只在侧窗显示回执。
-- **停止追加**：本地控制操作，仅取消侧边窗尚未发出的内容和当前任务尚未读取的队列条目，不向宿主任务发送停止指令，不停止豆包桌面端任务。
-
-### 工作原理
+## 实时链路
 
 ```text
-已有正在运行的任务
-  └─ 侧边窗（side_panel.py）
-       ├─ 追加需求 / 单独提问 → 写 side_queue.json（host_content 四步协议 + 不打断约束）
-       │                        不操作豆包界面，等待当前任务调用 side_agent_poll --watch 并入
-       └─ 停止追加 → 只清理本地待发送内容与当前任务未读队列，不向豆包任务发指令
-
-运行中的宿主任务（每个步骤边界）
-  └─ side_agent_poll --watch <秒> --context-file <上下文> --agent-id <id> --thread <thread>
-       ├─ 匹配到自己的条目 → 原子清理队列，写 side_replies.json / side_feed.json
-       └─ 输出 NEW JSON（含 content 与 host_text 完整四步协议）
-            宿主在当前对话输出 复述 → 自审 → 逐步自述 → 全过程自述，然后继续当前任务
+侧边窗（side_panel.py）
+  └─ _direct_steer_submit() 生成 msg_id、四步协议、防重编号、图片清单、技能字段
+       └─ InjectBridgeServer（127.0.0.1:47831，内存队列）
+            ├─ GET /ah_inject/next   ← entry-moa main.js 在工具结果上传前拉取
+            ├─ 追加文本块到 tool_result.content 末尾
+            ├─ 上传当前工具结果（模型在同一个运行任务中直接看到）
+            └─ GET /ah_inject/ack    → 成功写 done 事件；失败 ok=0 回队
+                 └─ 侧边窗消费事件，写入 side_replies.json / side_feed.json 并刷新投递阶段
 ```
 
-完整架构、数据流与字段说明见 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)。
+- 运行中追加不写 `side_queue.json`、不调用 `sendMode=steer`、不操作豆包窗口输入框。
+- 实时并入发生在当前任务的下一次工具结果回传；没有正在进行的工具调用时消息留在注入桥内存中等待，不会伪造“已并入”。
+- 宿主回写 `--host-echo` 后，侧边窗核验“复述要求 / 自审 / 逐步自述 / 全过程自述”四段标题与实质内容；缺项自动补提，同一消息最多 2 次，补提消息不递归触发核验。
+- 45 秒未回写时按同一 `msg_id` 自动重送，最多 2 次；提示词带“实时并入编号 + 防重复执行约定”，同编号重复副本只作确认、不重复执行。
 
-### 技能与自动路由
+### 链路探索过程
 
-- 内置 257 个技能（工程、写作、UI、数据分析 21、视频制作 27 等），逐开发者来源与许可见 [docs/SKILL_CREDITS.md](docs/SKILL_CREDITS.md)。
-- 本地按“问题分类 → 具体问题抽取 → 适配度评分”匹配；无合适专项技能时明确返回“不带技能”，不硬套兜底技能。
-- 发送前由 `harness_core.build_reviewed_envelope()` 复核技能适配证据，命中技能的路径随消息写入任务指令。
+1. 先确认“任务被重启”的来源：通过外部发送、引导或后台提交进入对话的路径都会创建新 completion 或改变回合边界，桌面端显示“继续处理任务中”，因此不能挂在发送接口上。
+2. 跟随运行中任务的模型 ↔ 工具循环，定位到“本地工具运行时上传工具结果 → 服务端把工具结果交回模型”这一当前任务必经、且不创建新用户消息的时机。
+3. 在豆包客户端 `entry-moa/main.js` 的 `JSRuntime_Service_Moa` worker 中找到两条工具结果上传函数：`y4`（`AGWUploadToolCallResultV1`）与 `_3`（`AGWUploadToolCallResult`）；两者入参 `tool_result.content` 都是数组，可在末尾追加上下文文本块。
+4. 用仅监听回环地址的 HTTP 桥连接独立侧窗与豆包进程：上传前拉取 `next`，上传后按结果 `ack`；失败 `ok=0` 回队，同一 `tool_call_id` 重试返回同批条目，避免丢失。
+5. 补齐消息协议、投递回执、`--host-echo` 回写、四步核验与缺项补提，形成从提交到确认的完整闭环。
 
-### 数据与隐私
+完整接口契约、补丁锚点与部署校验步骤见 [docs/REALTIME_PIPELINE.md](docs/REALTIME_PIPELINE.md)；模块级架构见 [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)。
 
-- 运行时文件（队列、回执、feed、会话上下文、历史、`harness.db`、`agent_contexts/`、`side_live/`、备份目录等）保存在本机项目目录或 `%LOCALAPPDATA%\SidePanel\`，已通过 `.gitignore` 排除。
-- 技能路由默认在本地完成“问题分类 → 具体问题 → 适配度打分”，高/中置信直接采用；仅低置信且有对应任务类别时调用可选的联网复核兜底。联网配置与 API Key 只存于 `%LOCALAPPDATA%\SidePanel\skill_router.json`（或环境变量 `SIDE_ROUTER_API_KEY`），不写入源码与仓库。
-- 语音识别使用本机 Windows `System.Speech`，不上传音频。
-- 安全漏洞请按 [SECURITY.md](SECURITY.md) 私密报告，不要在公开 issue 中粘贴密钥或完整日志。
+## 自动技能与四步核验
 
-### 已知边界
+- 本地路由按“问题分类 → 具体问题抽取 → 适配度评分”为 257 个内置技能打分；协议流程词（复述、自审、自述）不参与分类；无合适专项技能时明确返回“不带技能”。
+- 命中技能时把 `skill_group / skill_name / skill_path` 写入注入提示词并在时间线展示；`skill_path` 指向的 `SKILL.md` 要求宿主先读取再执行。
+- 每条追加要求统一带四步协议；宿主回写后 `protocol_audit.json` 记录核验结果，时间线显示“四步核验 ✓/✗ + 缺项 + 补提次数”。
+- 内置工程规范随每次注入提示词自动前置：先四步自述、缺失参数用大写占位符、只写真实执行结果、失败先引用确切错误再等价重试、修改交付 `MODIFIED/DIFF/VERIFICATION/ROLLBACK`。
 
-1. 后台队列不会强行中断宿主；需要当前正在运行的任务在步骤边界调用 `side_agent_poll --watch`。未调用或没有运行中任务时，消息会安全留在队列中。
-2. 应用面向 Windows 10/11 与豆包电脑版。
-3. `side_skills/` 内含多来源公开技能与项目专用示例技能；逐开发者归属见 [docs/SKILL_CREDITS.md](docs/SKILL_CREDITS.md)，许可说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。豆包官方 7 个技能权利归原权利人，公开再分发前需确认授权或移除。部分视频/数据技能的执行依赖宿主环境（如 FFmpeg、Node/npx、Python 数据分析库）。
+## 数据与隐私
 
-### 项目结构
+- 运行时数据（`side_replies.json`、`side_feed.json`、`protocol_audit.json`、`agent_contexts/`、`history.json`、`harness.db`、附件缓存等）只保存在本机，已通过 `.gitignore` 排除，不入仓库。
+- 注入桥只监听回环地址 `127.0.0.1:47831`；`/ah_inject/dev_enqueue` 仅在环境变量 `AH_INJECT_DEV=1` 时开放。
+- 技能路由默认本地完成；联网复核仅在低置信且存在对应任务类别时启用，配置与 API Key 只保存在 `%LOCALAPPDATA%\SidePanel\skill_router.json`（或环境变量 `SIDE_ROUTER_API_KEY`）。
+- 语音输入使用本机 Windows `System.Speech`，不上传音频。
+
+## 已知边界
+
+1. 实时并入依赖当前运行任务发起下一次工具调用；任务处于纯文本收尾或长时间没有工具结果回传时，注入桥会保留消息直到下一次回传。
+2. 豆包桌面端升级覆盖 `entry-moa/main.js` 后需要重新打补丁并重建 `JSRuntime_Service_Moa` worker；补丁前先备份原文件。
+3. 宿主是否在主对话实际输出四步由宿主决定，侧边窗负责投递阶段提示、回写核验与缺项自动补提。
+4. `side_skills/` 为多来源技能合集，逐开发者归属与许可见 [docs/SKILL_CREDITS.md](docs/SKILL_CREDITS.md) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；部分视频/数据技能依赖 FFmpeg、Node/npx 或 Python 库。
+
+## 项目结构
 
 | 路径 | 说明 |
 | --- | --- |
-| `side_panel.py` | 侧边窗桌面应用（Tkinter 多页面：工作台 / 技能库 / 运行日志 / 设置） |
-| `side_agent_poll.py` | 宿主侧旁路读取器：`--watch` 阻塞消费队列、`--drain` 读 feed、`--echo` / `--host-echo` 回写侧窗 |
+| `side_panel.py` | 侧边窗桌面应用：工作台、技能库、运行日志、设置、注入桥 `InjectBridgeServer`、投递阶段、四步核验 |
+| `side_agent_poll.py` | 宿主回写工具：`--host-echo` / `--echo` 把主对话四步原文回写侧窗；保留 `--drain` 等读取命令 |
 | `harness_core.py` | 四步契约 `HOST_WORKFLOW_CONTRACT`、发送前复核、本地存储与适配器 |
 | `skill_router.py` | 问题分类 → 具体问题抽取 → 技能适配度评分与无技能判定 |
 | `WinRtSpeech.cs` | Windows 本机语音听写辅助程序源码（生成 `WinRtSpeech.exe`） |
 | `side_skills/` | 内置技能库（257 个，按来源分组，随附各组许可文件） |
-| `app_icon.ico` / `app_icon.png` | 应用图标 |
-| `tests/` | 路由、契约与发布前检查回归测试 |
-| `scripts/pre_release_check.py` | 开源发布前一键自检脚本 |
-| `docs/` | 实现说明与第三方许可文件 |
-| 运行时 JSON / DB / 备份 | 本机数据，已被 `.gitignore` 排除，不入库 |
+| `scripts/` | 发布前自检脚本与入口补丁脚本 `patch_entrymoa.py` |
+| `docs/` | 实时链路与探索过程、架构说明、截图、许可证与技能归属 |
+| `tests/` | 注入桥、实时链路、四步核验、主题、路由与发布前检查回归测试 |
 
-### 参与贡献
-
-欢迎提交问题与改进，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 和 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。提交前建议运行：
+## 验证与贡献
 
 ```powershell
 python scripts/pre_release_check.py
 python -m unittest discover -s tests -v
 ```
 
-### 文档
-
-- [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) — 架构、消息链路、技能路由与使用边界
-- [docs/SKILL_CREDITS.md](docs/SKILL_CREDITS.md) — 257 个内置技能的开发者、来源、数量与许可清单
-- [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) — 第三方技能、依赖与许可说明
-- [CHANGELOG.md](CHANGELOG.md) — 变更日志
-- [SECURITY.md](SECURITY.md) — 安全策略与漏洞报告
-- [CONTRIBUTING.md](CONTRIBUTING.md) — 贡献指南
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — 社区行为准则
+提交前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。文档索引：[实时链路与探索过程](docs/REALTIME_PIPELINE.md) · [架构说明](docs/HOW_IT_WORKS.md) · [技能归属](docs/SKILL_CREDITS.md) · [更新日志](CHANGELOG.md) · [安全策略](SECURITY.md)。
 
 ## 许可
 

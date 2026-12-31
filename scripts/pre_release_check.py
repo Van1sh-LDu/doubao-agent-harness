@@ -18,8 +18,8 @@ REQUIRED_FILES = [
     "LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md",
     "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", ".gitignore", ".gitattributes", ".editorconfig",
     "requirements.txt",
-    "docs/HOW_IT_WORKS.md", "docs/SKILL_CREDITS.md", "docs/licenses/Apache-2.0.txt",
-    "scripts/pre_release_check.py", "tests/test_smoke.py",
+    "docs/HOW_IT_WORKS.md", "docs/REALTIME_PIPELINE.md", "docs/SKILL_CREDITS.md", "docs/licenses/Apache-2.0.txt",
+    "scripts/pre_release_check.py", "scripts/patch_entrymoa.py", "tests/test_smoke.py",
     ".github/workflows/ci.yml", ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/ISSUE_TEMPLATE/bug_report.yml", ".github/ISSUE_TEMPLATE/feature_request.yml",
     ".github/ISSUE_TEMPLATE/config.yml",
@@ -209,7 +209,7 @@ def main() -> int:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     if "docs/SKILL_CREDITS.md" not in readme:
         errors.append("README.md 未链接 docs/SKILL_CREDITS.md")
-    for needle in ("使用前提", "实时并行追加", "正在运行的任务", "最适配", "最适合", "日常高强度", "停止追加"):
+    for needle in ("使用前提", "实时并行追加", "正在运行的任务", "实时注入桥", "docs/REALTIME_PIPELINE.md", "停止追加"):
         if needle not in readme:
             errors.append(f"README.md 未说明使用前提/用法：{needle}")
     if "不会停止、暂停或中断豆包桌面端里的任务" not in readme:

@@ -1,6 +1,6 @@
 # 参与贡献
 
-感谢你花时间改进 Agent Harness。提交 Issue 或 Pull Request 前，请先确认以下几点。
+感谢你花时间改进 DBAgent Harness。提交 Issue 或 Pull Request 前，请先确认以下几点。
 
 ## 开发环境
 

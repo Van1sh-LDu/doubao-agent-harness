@@ -199,24 +199,25 @@ def parent_alive(pid: int | None) -> bool:
 def feed_append(new_events: list[dict]) -> None:
     if not new_events:
         return
-    raw = read_json(FEED, {})
-    events = raw.get("events", []) if isinstance(raw, dict) else []
-    if not isinstance(events, list):
-        events = []
-    seq = 0
-    for ev in events:
-        try:
-            seq = max(seq, int(ev.get("seq") or 0))
-        except (TypeError, ValueError):
-            pass
-    now = time.time()
-    for ev in new_events:
-        seq += 1
-        out = dict(ev)
-        out["seq"] = seq
-        out.setdefault("ts", now)
-        events.append(out)
-    atomic_write(FEED, json.dumps({"events": events[-150:]}, ensure_ascii=False, indent=2) + "\n")
+    with hc.file_lock(FEED):
+        raw = read_json(FEED, {})
+        events = raw.get("events", []) if isinstance(raw, dict) else []
+        if not isinstance(events, list):
+            events = []
+        seq = 0
+        for ev in events:
+            try:
+                seq = max(seq, int(ev.get("seq") or 0))
+            except (TypeError, ValueError):
+                pass
+        now = time.time()
+        for ev in new_events:
+            seq += 1
+            out = dict(ev)
+            out["seq"] = seq
+            out.setdefault("ts", now)
+            events.append(out)
+        atomic_write(FEED, json.dumps({"events": events[-150:]}, ensure_ascii=False, indent=2) + "\n")
 
 
 def drain_feed() -> None:
@@ -254,25 +255,26 @@ def _mark_replies_echoed(msg_ids: set[str], now: float) -> bool:
     """把回执文件里对应消息标记 echoed，面板据此显示“已复述”。"""
     if not msg_ids:
         return False
-    replies = read_json(REPLIES, [])
-    if not isinstance(replies, list):
-        return False
-    changed = False
-    for reply in replies:
-        if not isinstance(reply, dict):
-            continue
-        rid = str(reply.get("id") or "")
-        rmid = str((reply.get("reply_to") or {}).get("msg_id") or "")
-        mid = rid[4:] if rid.startswith("rep-") else rmid
-        if mid in msg_ids or rmid in msg_ids:
-            if not reply.get("echoed"):
-                reply["echoed"] = True
-                reply["echoed_at"] = now
-                reply["delivery_state"] = "echoed"
-                changed = True
-    if changed:
-        write_replies(replies)
-    return changed
+    with hc.file_lock(REPLIES):
+        replies = read_json(REPLIES, [])
+        if not isinstance(replies, list):
+            return False
+        changed = False
+        for reply in replies:
+            if not isinstance(reply, dict):
+                continue
+            rid = str(reply.get("id") or "")
+            rmid = str((reply.get("reply_to") or {}).get("msg_id") or "")
+            mid = rid[4:] if rid.startswith("rep-") else rmid
+            if mid in msg_ids or rmid in msg_ids:
+                if not reply.get("echoed"):
+                    reply["echoed"] = True
+                    reply["echoed_at"] = now
+                    reply["delivery_state"] = "echoed"
+                    changed = True
+        if changed:
+            atomic_write(REPLIES, json.dumps(replies[-30:], ensure_ascii=False, indent=2))
+        return changed
 
 
 def _echo_feed_events(events: list[dict], now: float | None = None) -> list[dict]:
@@ -353,32 +355,33 @@ def host_echo_output(msg_id: str, text: str) -> None:
     if not msg_id or not text:
         print(json.dumps({"ok": False, "error": "缺少 msg_id 或复述/自审/过程文本"}, ensure_ascii=False), flush=True)
         return
-    replies = read_json(REPLIES, [])
-    if not isinstance(replies, list):
-        replies = []
-    rt = {"msg_id": msg_id, "type": "add", "content": ""}
-    for reply in replies:
-        if not isinstance(reply, dict):
-            continue
-        rid = str(reply.get("id") or "")
-        rmid = str((reply.get("reply_to") or {}).get("msg_id") or "")
-        if rid == "rep-" + msg_id or rmid == msg_id:
-            if isinstance(reply.get("reply_to"), dict):
-                rt = dict(reply["reply_to"])
-            if not reply.get("echoed"):
-                reply["echoed"] = True
-                reply["echoed_at"] = now
-                reply["delivery_state"] = "echoed"
-            break
-    record = {
-        "id": "echo-" + msg_id, "msg_id": msg_id, "type": "host_echo",
-        "content": text, "ts": now, "source": "host_echo", "host_echo": True,
-        "echoed": True, "reply_to": {"msg_id": msg_id, "type": rt.get("type", "add"),
-                                      "content": rt.get("content", "")},
-    }
-    replies = [r for r in replies if not (isinstance(r, dict) and str(r.get("id") or "") == record["id"])]
-    replies.append(record)
-    write_replies(replies[-30:])
+    with hc.file_lock(REPLIES):
+        replies = read_json(REPLIES, [])
+        if not isinstance(replies, list):
+            replies = []
+        rt = {"msg_id": msg_id, "type": "add", "content": ""}
+        for reply in replies:
+            if not isinstance(reply, dict):
+                continue
+            rid = str(reply.get("id") or "")
+            rmid = str((reply.get("reply_to") or {}).get("msg_id") or "")
+            if rid == "rep-" + msg_id or rmid == msg_id:
+                if isinstance(reply.get("reply_to"), dict):
+                    rt = dict(reply["reply_to"])
+                if not reply.get("echoed"):
+                    reply["echoed"] = True
+                    reply["echoed_at"] = now
+                    reply["delivery_state"] = "echoed"
+                break
+        record = {
+            "id": "echo-" + msg_id, "msg_id": msg_id, "type": "host_echo",
+            "content": text, "ts": now, "source": "host_echo", "host_echo": True,
+            "echoed": True, "reply_to": {"msg_id": msg_id, "type": rt.get("type", "add"),
+                                          "content": rt.get("content", "")},
+        }
+        replies = [r for r in replies if not (isinstance(r, dict) and str(r.get("id") or "") == record["id"])]
+        replies.append(record)
+        atomic_write(REPLIES, json.dumps(replies[-30:], ensure_ascii=False, indent=2))
     try:
         info = {"type": rt.get("type") or "add", "content": rt.get("content") or "", "ts": now}
         _host().echo(msg_id, info, now=now)
@@ -563,7 +566,8 @@ def make_reply_and_event(raw, idx: int, now: float, ctx: dict):
 
 
 def write_replies(replies: list) -> None:
-    atomic_write(REPLIES, json.dumps(replies[-30:], ensure_ascii=False, indent=2))
+    with hc.file_lock(REPLIES):
+        atomic_write(REPLIES, json.dumps(replies[-30:], ensure_ascii=False, indent=2))
 
 
 def commit_matches(matches: list, now: float, ctx: dict) -> list:
@@ -582,9 +586,7 @@ def commit_matches(matches: list, now: float, ctx: dict) -> list:
     if not taken:
         return []
     atomic_write(QUEUE, json.dumps(remaining, ensure_ascii=False, indent=2))
-    replies = read_json(REPLIES, [])
-    if not isinstance(replies, list):
-        replies = []
+    new_replies = []
     consumed, feed_events = [], []
     for i, raw in enumerate(taken):
         env, err = hc.normalize_message(raw, default_id=f"{int(now * 1000)}-{i}")
@@ -605,11 +607,21 @@ def commit_matches(matches: list, now: float, ctx: dict) -> list:
         if delivery.get("duplicate"):
             continue
         reply, feed_event, item = make_reply_and_event(raw_for_reply, i, now, ctx)
-        replies.append(reply)
+        new_replies.append(reply)
         feed_events.append(feed_event)
         consumed.append(item)
-    if replies:
-        write_replies(replies)
+    if new_replies:
+        with hc.file_lock(REPLIES):
+            replies = read_json(REPLIES, [])
+            if not isinstance(replies, list):
+                replies = []
+            known = {str(r.get("id") or "") for r in replies if isinstance(r, dict)}
+            for nr in new_replies:
+                nid = str(nr.get("id") or "")
+                if not nid or nid not in known:
+                    replies.append(nr)
+                    known.add(nid)
+            atomic_write(REPLIES, json.dumps(replies[-30:], ensure_ascii=False, indent=2))
     if feed_events:
         feed_append(feed_events)
     return consumed

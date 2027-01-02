@@ -53,6 +53,7 @@ backup_*/
 *.log
 *.tmp
 *.bak
+*.bak_*
 *.swp
 .DS_Store
 Thumbs.db

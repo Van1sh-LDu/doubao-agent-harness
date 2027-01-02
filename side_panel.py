@@ -158,6 +158,38 @@ def attachment_dir() -> Path:
     return base
 
 
+_ATTACH_PRUNE_LAST = 0.0
+
+
+def prune_attachment_cache(max_files: int = 300, max_age_days: int = 30) -> int:
+    """清理过期或超出数量的图片缓存，避免 attachments 无限增长；返回删除文件数。"""
+    global _ATTACH_PRUNE_LAST
+    now = time.time()
+    if now - _ATTACH_PRUNE_LAST < 3600:
+        return 0
+    _ATTACH_PRUNE_LAST = now
+    removed = 0
+    try:
+        files = []
+        for p in attachment_dir().glob("image_*.png"):
+            try:
+                if p.is_file():
+                    files.append((p.stat().st_mtime, p))
+            except OSError:
+                continue
+        files.sort(key=lambda x: x[0], reverse=True)
+        for i, (mtime, p) in enumerate(files):
+            if i >= max_files or now - mtime > max_age_days * 86400:
+                try:
+                    p.unlink()
+                    removed += 1
+                except OSError:
+                    pass
+    except Exception:
+        pass
+    return removed
+
+
 def _safe_image_stem(name: str) -> str:
     stem = Path(str(name or "image")).stem
     stem = re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", stem).strip("_")
@@ -196,6 +228,10 @@ def save_image_attachment(source_path=None, pil_image=None, display_name: str = 
         token = f"{time.time_ns()}_{hashlib.md5(os.urandom(8)).hexdigest()[:6]}"
         out = attachment_dir() / f"image_{token}.png"
         img.save(out, format="PNG")
+        try:
+            prune_attachment_cache()
+        except Exception:
+            pass
         return {
             "id": token,
             "name": orig_name,
@@ -428,19 +464,18 @@ def save_queue(items: list, path: Path | None = None) -> None:
     raise last_err
 
 
-def save_replies(items: list) -> None:
-    """原子写回 side_replies.json（清空列表时用）。"""
+def _write_replies_unlocked(items: list) -> None:
     payload = json.dumps(list(items)[-30:], ensure_ascii=False, indent=2)
-    tmp = REPLIES_FILE.with_name(f"{REPLIES_FILE.name}.{os.getpid()}.tmp")
+    tmp = REPLIES_FILE.with_name(f"{REPLIES_FILE.name}.{os.getpid()}.{time.time_ns()}.tmp")
     tmp.write_text(payload, encoding="utf-8")
     last_err: OSError | None = None
-    for _ in range(8):
+    for _ in range(12):
         try:
             os.replace(tmp, REPLIES_FILE)
             return
         except PermissionError as exc:
             last_err = exc
-            time.sleep(0.05)
+            time.sleep(0.04)
     try:
         tmp.unlink(missing_ok=True)
     except OSError:
@@ -448,10 +483,59 @@ def save_replies(items: list) -> None:
     raise last_err
 
 
+def save_replies(items: list) -> None:
+    """跨进程加锁原子写回 side_replies.json（清空列表时用）。"""
+    with hc.file_lock(REPLIES_FILE):
+        _write_replies_unlocked(items)
+
+
+def append_reply_atomic(reply: dict) -> None:
+    """跨进程加锁读改写：只追加/替换同 id 回执，避免和 poller 的 host-echo 互相覆盖。"""
+    rid = str((reply or {}).get("id") or "")
+    with hc.file_lock(REPLIES_FILE):
+        replies = parse_queue(read_text_raw(REPLIES_FILE))
+        for i, r in enumerate(replies):
+            if isinstance(r, dict) and rid and str(r.get("id") or "") == rid:
+                replies[i] = reply
+                break
+        else:
+            replies.append(reply)
+        _write_replies_unlocked(replies)
+
+
+def save_replies_merged(items: list) -> None:
+    """跨进程加锁合并写回：保留磁盘上并发新增的 host-echo，不因面板旧快照覆盖丢失。"""
+    with hc.file_lock(REPLIES_FILE):
+        disk = parse_queue(read_text_raw(REPLIES_FILE))
+        out = []
+        seen = set()
+        ids = set()
+        for r in items or []:
+            if not isinstance(r, dict):
+                continue
+            rid = str(r.get("id") or "")
+            if rid and rid in seen:
+                continue
+            seen.add(rid)
+            if rid:
+                ids.add(rid)
+            out.append(r)
+        for r in disk:
+            if not isinstance(r, dict):
+                continue
+            rid = str(r.get("id") or "")
+            if rid and rid in ids:
+                continue
+            out.append(r)
+        out.sort(key=lambda r: float(r.get("ts") or 0) if isinstance(r, dict) else 0.0)
+        _write_replies_unlocked(out[-30:])
+
+
 # ---------------------------------------------------------------- 本机工具回传注入桥
 INJECT_HOST = "127.0.0.1"
 INJECT_PORT = 47831
 INJECT_DEV_MODE = str(os.environ.get("AH_INJECT_DEV") or "").strip() in ("1", "true", "TRUE", "yes")
+INJECT_TOKEN = str(os.environ.get("AH_INJECT_TOKEN") or "").strip()
 _INJECT_BRIDGE: "InjectBridgeServer | None" = None
 INJECT_TRAJ_TAIL_BYTES = 1024 * 1024
 _UNSET = object()
@@ -637,6 +721,14 @@ class InjectBridgeServer:
                     def q1(key: str) -> str:
                         return str((qs.get(key) or [""])[0])
 
+                    host_hdr = str(self.headers.get("Host") or "").strip().lower()
+                    if host_hdr and host_hdr not in (f"127.0.0.1:{bridge.port}", f"localhost:{bridge.port}"):
+                        self._send_json({"ok": False, "reason": "bad_host"}, 403)
+                        return
+                    if INJECT_TOKEN and q1("token") != INJECT_TOKEN:
+                        self._send_json({"ok": False, "reason": "unauthorized"}, 401)
+                        return
+
                     if u.path == "/ah_inject/next":
                         meta = {k: q1(k) for k in ("tool_call_id", "tool_name", "sandbox_id", "via")}
                         items = bridge.take_next(meta)
@@ -816,10 +908,50 @@ class InjectBridgeServer:
                     return True
         return False
 
+    def _prune_served(self, now: float | None = None, max_age: float = 600.0) -> None:
+        """清理长时间未收到 ack 的 _served 记录，避免上传崩溃后内存滞留。调用方需持锁。"""
+        now = time.time() if now is None else now
+        stale = [mid for mid, rec in self._served.items()
+                 if now - float((rec or {}).get("served_at") or 0) > max_age]
+        for mid in stale:
+            self._served.pop(mid, None)
+
+    def withdraw(self, thread: str = "", agent_id: str = "", target_key: str = "", msg_ids=None) -> list[dict]:
+        """本地停止追加：撤回注入桥里尚未被任何工具回传取走的待办，已送达/已上传的不动。"""
+        want_mids = {str(x) for x in (msg_ids or []) if str(x)}
+        thread = str(thread or "").strip()
+        agent_id = str(agent_id or "").strip()
+        target_key = str(target_key or "").strip()
+        removed: list[dict] = []
+        with self._lock:
+            kept = []
+            for rec in self._pending:
+                item = rec.get("item") or {}
+                hit = False
+                if msg_ids is not None:
+                    hit = str(rec.get("msg_id") or "") in want_mids
+                else:
+                    if thread and str(item.get("thread") or "").strip() == thread:
+                        hit = True
+                    elif agent_id and str(item.get("agent_id") or "").strip() == agent_id:
+                        hit = True
+                    elif target_key and str(item.get("target_key") or "").strip() == target_key:
+                        hit = True
+                if hit:
+                    removed.append(rec)
+                else:
+                    kept.append(rec)
+            if removed:
+                self._pending = kept
+        if removed:
+            self.push_event({"type": "withdrawn", "msg_ids": [str(r.get("msg_id") or "") for r in removed]})
+        return removed
+
     def take_next(self, meta: dict) -> list[dict]:
         tcid = str((meta or {}).get("tool_call_id") or "")
         now = time.time()
         with self._lock:
+            self._prune_served(now)
             meta_copy = dict(meta or {})
             self._recent_pulls.append({
                 "at": now,
@@ -920,6 +1052,7 @@ class InjectBridgeServer:
 
     def status(self) -> dict:
         with self._lock:
+            self._prune_served()
             return {"ok": True, "port": self.port, "pending": len(self._pending),
                     "served": len(self._served), "done": len(self._done_ids),
                     "pending_ids": [x["msg_id"] for x in self._pending],
@@ -953,7 +1086,9 @@ def get_inject_bridge() -> InjectBridgeServer:
     if _INJECT_BRIDGE is None:
         _INJECT_BRIDGE = InjectBridgeServer(INJECT_PORT)
     if _INJECT_BRIDGE._httpd is None:
-        _INJECT_BRIDGE.start()
+        ok = _INJECT_BRIDGE.start()
+        if not ok or _INJECT_BRIDGE._httpd is None:
+            raise RuntimeError("inject_bridge_unavailable: " + (_INJECT_BRIDGE._last_error or "bind_failed"))
     return _INJECT_BRIDGE
 
 
@@ -6426,6 +6561,7 @@ class SideQueueApp(tk.Tk):
         self._started_at = time.time()
         self._inject_retry_state = {}
         self._inject_retry_last = 0.0
+        self._stopped_inject_ids = set()
         try:
             get_inject_bridge()  # 起本机 127.0.0.1:47831 实时注入桥（工具回传前拉取待并入追加）
         except Exception:
@@ -8352,33 +8488,43 @@ class SideQueueApp(tk.Tk):
     def _append_feed_event(self, event: dict) -> None:
         path = base_dir() / "side_feed.json"
         try:
-            raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-        except (OSError, ValueError):
-            raw = {}
-        events = raw.get("events", []) if isinstance(raw, dict) else []
-        if not isinstance(events, list):
-            events = []
-        event_id = str(event.get("id") or "")
-        if event_id:
-            for ev in events:
-                if isinstance(ev, dict) and str(ev.get("id") or "") == event_id:
-                    return
-        seq = 0
-        for ev in events:
-            try:
-                seq = max(seq, int(ev.get("seq") or 0))
-            except (TypeError, ValueError):
-                pass
-        out = dict(event)
-        out["seq"] = seq + 1
-        events.append(out)
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-            tmp.write_text(json.dumps({"events": events[-150:]}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            os.replace(tmp, path)
-        except OSError:
-            pass
+            with hc.file_lock(path):
+                raw = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+                events = raw.get("events", []) if isinstance(raw, dict) else []
+                if not isinstance(events, list):
+                    events = []
+                event_id = str(event.get("id") or "")
+                if event_id:
+                    for ev in events:
+                        if isinstance(ev, dict) and str(ev.get("id") or "") == event_id:
+                            return
+                seq = 0
+                for ev in events:
+                    try:
+                        seq = max(seq, int(ev.get("seq") or 0))
+                    except (TypeError, ValueError):
+                        pass
+                out = dict(event)
+                out["seq"] = seq + 1
+                events.append(out)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_name(path.name + f".{os.getpid()}.{time.time_ns()}.tmp")
+                tmp.write_text(json.dumps({"events": events[-150:]}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                last_err = None
+                for _ in range(12):
+                    try:
+                        os.replace(tmp, path)
+                        return
+                    except PermissionError as exc:
+                        last_err = exc
+                        time.sleep(0.03)
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise last_err
+        except Exception:
+            return
 
     def _set_steer_dispatch_state(self, mid: str, state: str, reason: str = "") -> bool:
         """持久化单条追加的提交状态；state 为空表示清除（仅限确认未调用提交接口时）。"""
@@ -8489,7 +8635,7 @@ class SideQueueApp(tk.Tk):
                 **skill_meta, **image_meta,
             }
             replies.append(reply)
-            save_replies(replies)
+            append_reply_atomic(reply)
         # 即使回执已存在，也要保证时间线事件补写一次（_append_feed_event 按 id 去重）
         self._append_feed_event({
             "id": "rep-" + mid, "message_id": mid, "type": kind,
@@ -8576,6 +8722,8 @@ class SideQueueApp(tk.Tk):
             mid = str(rt.get("msg_id") or rid[4:])
             if not mid:
                 continue
+            if mid in (getattr(self, "_stopped_inject_ids", None) or set()):
+                continue
             via = str(r.get("delivered_via") or "")
             thread = str(r.get("thread") or rt.get("thread") or "").strip()
             agent_id = str(r.get("agent_id") or rt.get("agent_id") or "").strip()
@@ -8636,7 +8784,7 @@ class SideQueueApp(tk.Tk):
                 self._steer_dirty = True
         if verified_changed:
             try:
-                save_replies(replies[-30:])
+                save_replies_merged(replies[-30:])
                 self._replies = replies[-30:]
             except Exception:
                 pass
@@ -9819,18 +9967,36 @@ class SideQueueApp(tk.Tk):
         if images:
             item["images"] = images
         prompt = self._steer_prompt_text(item)
+        res = self._enqueue_inject_item(item, prompt)
+        if not (isinstance(res, dict) and res.get("ok")):
+            reason = str((res or {}).get("reason") or "inject_enqueue_failed")
+            label = BRIDGE_FAIL_TEXT.get(reason, reason)
+            detail = str((res or {}).get("detail") or "").strip()
+            if detail:
+                label += f"（{_short(detail, 24)}）"
+            self._set_status(f"未发送：实时注入通道不可用（{label}）· 草稿已保留", error=True)
+            try:
+                self._steer_errors = getattr(self, "_steer_errors", {}) or {}
+                self._steer_errors[mid] = {"reason": reason, "text": label, "ts": now, "retry": True}
+                self._steer_notice = ("err", f"未发送：{label} · 草稿已保留")
+                self._steer_dirty = True
+            except Exception:
+                pass
+            return
+        self._inject_items[mid] = dict(item)
         if images:
             self._pending_images = []
             self._render_attachments()
         self._reset_input_after_send(raw_text)
         skill_note = self._skill_status_note(skill_fields) if skill_fields else ""
-        self._set_status(f"已进入实时注入通道{skill_note} · 等待下一步工具回传并入：{_short(content, 24)}…")
+        if res.get("deduped"):
+            self._set_status(f"这条追加已在实时注入通道中 · 未重复发送{skill_note}")
+        else:
+            self._set_status(f"已进入实时注入通道{skill_note} · 等待下一步工具回传并入：{_short(content, 24)}…")
         try:
             self._update_skill_btn()
         except Exception:
             pass
-        self._inject_items[mid] = dict(item)
-        self._enqueue_inject_item(item, prompt)
 
     def _finish_direct_steer(self, item: dict, res: dict) -> None:
         mid = str(item.get("msg_id") or "")
@@ -9883,7 +10049,7 @@ class SideQueueApp(tk.Tk):
                     "conversation": str(item.get("conversation") or ""),
                     **skill_meta,
                 }
-                replies.append({
+                append_reply_atomic({
                     "id": "rep-" + mid,
                     "content": notice,
                     "ts": now,
@@ -9896,7 +10062,6 @@ class SideQueueApp(tk.Tk):
                     "host_echo": False,
                     **skill_meta,
                 })
-                save_replies(replies[-self.REPLY_LIMIT:])
             self._append_feed_event({
                 "id": "rep-" + mid, "message_id": mid, "type": kind,
                 "type_label": TYPE_LABEL.get(kind, kind), "content": self._steer_prompt_text(item),
@@ -10233,6 +10398,7 @@ class SideQueueApp(tk.Tk):
         bound = state.get("bound") or {}
         active_task = self._task_active_for_merge()
         removed = 0
+        withdrawn_ids = []
         if active_task and bound:
             try:
                 items = load_queue(QUEUE_FILE)
@@ -10243,6 +10409,29 @@ class SideQueueApp(tk.Tk):
             except Exception as exc:
                 self._set_status(f"停止追加失败：{exc}", error=True)
                 return False
+            try:
+                bridge = get_inject_bridge()
+                gone = bridge.withdraw(
+                    thread=str(bound.get("thread") or ""),
+                    agent_id=str(bound.get("agent_id") or ""),
+                    target_key=_context_key(bound),
+                )
+                withdrawn_ids = [str(r.get("msg_id") or "") for r in gone if isinstance(r, dict)]
+                if withdrawn_ids:
+                    stopped = getattr(self, "_stopped_inject_ids", None)
+                    if not isinstance(stopped, set):
+                        stopped = set()
+                        self._stopped_inject_ids = stopped
+                    stopped.update(x for x in withdrawn_ids if x)
+                    for mid in withdrawn_ids:
+                        try:
+                            self._inject_items.pop(mid, None)
+                            self._inject_retry_state.pop(mid, None)
+                        except Exception:
+                            pass
+                    removed += len(withdrawn_ids)
+            except Exception:
+                pass
         self.refresh_from_disk(force=True)
         self._update_context_bar()
         self._update_host_label()
@@ -10396,9 +10585,7 @@ class SideQueueApp(tk.Tk):
 
     def _append_host_reply(self, reply: dict) -> None:
         try:
-            replies = self._replies_list()
-            replies.append(reply)
-            save_replies(replies[-self.REPLY_LIMIT:])
+            append_reply_atomic(reply)
         except Exception:
             pass
 

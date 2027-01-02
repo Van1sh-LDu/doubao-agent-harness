@@ -27,6 +27,50 @@ from contextlib import contextmanager
 from pathlib import Path
 
 HARNESS_DB_NAME = "harness.db"
+
+
+@contextmanager
+def file_lock(path, timeout: float = 2.0, stale: float = 10.0):
+    """跨进程文件互斥锁：side_panel 与 side_agent_poll 共写 side_replies.json / side_feed.json 时防丢更新。"""
+    target = Path(path)
+    lock = target.with_name(target.name + ".lock")
+    deadline = time.time() + max(0.05, float(timeout))
+    fd = None
+    while True:
+        try:
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(str(lock), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            try:
+                os.write(fd, f"{os.getpid()}:{time.time()}".encode())
+            except OSError:
+                pass
+            break
+        except FileExistsError:
+            try:
+                if time.time() - lock.stat().st_mtime > stale:
+                    lock.unlink(missing_ok=True)
+                    continue
+            except OSError:
+                pass
+            if time.time() >= deadline:
+                raise TimeoutError(f"file lock timeout: {lock}")
+            time.sleep(0.01)
+        except OSError:
+            if time.time() >= deadline:
+                raise
+            time.sleep(0.01)
+    try:
+        yield
+    finally:
+        try:
+            if fd is not None:
+                os.close(fd)
+        except OSError:
+            pass
+        try:
+            lock.unlink(missing_ok=True)
+        except OSError:
+            pass
 VALID_KINDS = ("add", "ask", "stop")
 HARNESS_FIELDS = (
     "request_type", "intent_summary", "self_review_summary", "review_json",

@@ -1180,5 +1180,34 @@ class SmokeTests(unittest.TestCase):
         self.assertFalse(hasattr(sp, "load_global_rules"))
 
 
+    def test_entry_skill_line_shows_hit_or_miss(self):
+        import side_panel as sp
+        hit = {"reply_to": {"type": "add", "skill_mode": "auto", "skill_group": "potato",
+                            "skill_name": "how", "skill_reason": "架构梳理"}, "content": "x"}
+        line = sp.entry_skill_line(hit)
+        self.assertIn("命中技能：自动识别", line)
+        self.assertIn("potato / how", line)
+        self.assertIn("架构梳理", line)
+        miss = {"reply_to": {"type": "ask", "content": "x"}, "content": "x"}
+        self.assertIn("命中技能：未命中", sp.entry_skill_line(miss))
+        echo = {"host_echo": True, "reply_to": {"type": "add"}, "content": "x"}
+        self.assertEqual(sp.entry_skill_line(echo), "")
+
+    def test_inject_bridge_persists_sandbox_routes(self):
+        import side_panel as sp, tempfile
+        old_base = sp.base_dir
+        with tempfile.TemporaryDirectory() as td:
+            try:
+                sp.base_dir = lambda: sp.Path(td)
+                b1 = sp.InjectBridgeServer(47831)
+                b1._sandbox_routes["sandbox-x"] = {"thread": "t1", "agent_id": "a1", "learned_at": sp.time.time()}
+                b1._save_routes()
+                b2 = sp.InjectBridgeServer(47831)
+                self.assertEqual(b2._sandbox_routes.get("sandbox-x", {}).get("thread"), "t1")
+                self.assertEqual(b2._sandbox_routes.get("sandbox-x", {}).get("agent_id"), "a1")
+            finally:
+                sp.base_dir = old_base
+
+
 if __name__ == "__main__":
     unittest.main()

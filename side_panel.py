@@ -74,6 +74,7 @@ APP_TITLE = "DBAgent Harness"
 QUEUE_NAME = "side_queue.json"
 CONTEXT_NAME = "side_context.json"
 REPLIES_NAME = "side_replies.json"
+ROUTES_NAME = "side_inject_routes.json"
 AGENT_DIR_NAME = "agent_contexts"   # 可选：同目录 agent_contexts/*.json 每文件一个 Agent 上下文
 AGENT_POLL_NAME = "side_agent_poll.py"
 AGENT_POLL_EXE_NAME = "side_agent_poll.exe"
@@ -453,6 +454,7 @@ INJECT_PORT = 47831
 INJECT_DEV_MODE = str(os.environ.get("AH_INJECT_DEV") or "").strip() in ("1", "true", "TRUE", "yes")
 _INJECT_BRIDGE: "InjectBridgeServer | None" = None
 INJECT_TRAJ_TAIL_BYTES = 1024 * 1024
+_UNSET = object()
 
 
 def _inject_target_trajectory(item: dict) -> Path | None:
@@ -472,13 +474,25 @@ def _inject_target_trajectory(item: dict) -> Path | None:
         return None
 
 
+_TRAJ_TAIL_CACHE: dict[str, tuple[int, int, int, str]] = {}
+
+
 def _read_tail_text(path: Path, max_bytes: int = INJECT_TRAJ_TAIL_BYTES) -> str:
     try:
-        size = path.stat().st_size
+        stat = path.stat()
+        key = str(path)
+        hit = _TRAJ_TAIL_CACHE.get(key)
+        if hit and hit[0] == stat.st_mtime_ns and hit[1] == stat.st_size and hit[2] == max_bytes:
+            return hit[3]
+        size = stat.st_size
         with open(path, "rb") as fh:
             if size > max_bytes:
                 fh.seek(size - max_bytes)
-            return fh.read().decode("utf-8", "ignore")
+            text = fh.read().decode("utf-8", "ignore")
+        if len(_TRAJ_TAIL_CACHE) >= 24:
+            _TRAJ_TAIL_CACHE.pop(next(iter(_TRAJ_TAIL_CACHE)))
+        _TRAJ_TAIL_CACHE[key] = (stat.st_mtime_ns, size, max_bytes, text)
+        return text
     except OSError:
         return ""
 
@@ -544,6 +558,52 @@ class InjectBridgeServer:
         self._last_pull: dict = {}
         self._recent_pulls: list[dict] = []
         self._sandbox_routes: dict[str, dict] = {}
+        self._load_routes()
+
+    def _routes_path(self) -> Path:
+        return base_dir() / ROUTES_NAME
+
+    def _load_routes(self) -> None:
+        """侧窗重启后沿用已学到的 sandbox_id → (thread, agent_id) 路由，避免重新等轨迹落盘。"""
+        if int(self.port) == 0:
+            return
+        try:
+            p = self._routes_path()
+            if not p.is_file():
+                return
+            data = json.loads(p.read_text(encoding="utf-8", errors="ignore") or "{}")
+            raw = data.get("routes") if isinstance(data, dict) else None
+            if not isinstance(raw, dict):
+                return
+            now = time.time()
+            for sid, route in raw.items():
+                if not sid or not isinstance(route, dict):
+                    continue
+                thread = str(route.get("thread") or "").strip()
+                agent = str(route.get("agent_id") or "").strip()
+                if not thread or not agent:
+                    continue
+                learned = float(route.get("learned_at") or 0) or now
+                if now - learned > 7 * 24 * 3600:
+                    continue
+                self._sandbox_routes[str(sid)] = {
+                    "thread": thread, "agent_id": agent,
+                    "learned_at": learned, "via_tcid": str(route.get("via_tcid") or ""),
+                }
+        except Exception:
+            return
+
+    def _save_routes(self) -> None:
+        if int(self.port) == 0:
+            return
+        try:
+            p = self._routes_path()
+            tmp = p.with_suffix(".json.tmp")
+            data = {"version": 1, "updated_at": time.time(), "routes": self._sandbox_routes}
+            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, p)
+        except Exception:
+            pass
 
     def start(self) -> bool:
         if self._httpd is not None:
@@ -716,9 +776,10 @@ class InjectBridgeServer:
         route = {"thread": found[0], "agent_id": found[1],
                  "learned_at": time.time(), "via_tcid": found[2]}
         self._sandbox_routes[sid] = route
+        self._save_routes()
         return route
 
-    def _caller_matches_target(self, item: dict, meta: dict) -> bool:
+    def _caller_matches_target(self, item: dict, meta: dict, route=_UNSET) -> bool:
         """只允许目标任务自己的工具回传拉取追加要求，禁止其他运行中任务串投。
 
         首选 sandbox_id 路由：工具调用到达时 sandbox_id 立即可用，而 trajectory.jsonl
@@ -734,7 +795,7 @@ class InjectBridgeServer:
         target_agent = str((item or {}).get("agent_id") or "").strip()
         sid = str((meta or {}).get("sandbox_id") or "").strip()
         if sid:
-            route = self._resolve_sandbox_route(meta)
+            route = self._resolve_sandbox_route(meta) if route is _UNSET else route
             if route is not None:
                 if str(route.get("thread") or "") != target_thread:
                     return False
@@ -770,17 +831,21 @@ class InjectBridgeServer:
             if len(self._recent_pulls) > 80:
                 self._recent_pulls = self._recent_pulls[-80:]
             pending_all = list(self._pending)
+            sid = str(meta_copy.get("sandbox_id") or "").strip()
+            # 路由解析每条回传最多做一次（有路由缓存时零磁盘扫描）；无待并入消息也不扫轨迹
+            route = self._sandbox_routes.get(sid) if sid else None
+            if route is None and pending_all and sid:
+                route = self._resolve_sandbox_route(meta_copy)
             matched: list[dict] = []
             kept: list[dict] = []
             for rec in pending_all:
                 item = rec.get("item") or {}
-                if self._caller_matches_target(item, meta_copy):
+                if self._caller_matches_target(item, meta_copy, route=route):
                     matched.append(rec)
                 else:
                     kept.append(rec)
             self._pending = kept
             batch = list(matched)
-            route = self._resolve_sandbox_route(meta_copy)
             self._last_pull = {
                 "at": now,
                 "tool_call_id": tcid,
@@ -1102,6 +1167,48 @@ def reply_display_lines(item) -> list[tuple[str, str]]:
     if content and content != orig and not item.get("echoed"):
         lines.append(("state_reply", content))
     return lines
+
+
+def entry_skill_fields(item) -> dict:
+    """取时间线条目（待并入消息或投递回执）里随消息附带的技能字段。"""
+    if not isinstance(item, dict):
+        return {}
+    keys = ("skill_mode", "skill_name", "skill_group", "skill_reason", "skill_confidence", "skill_source")
+    out = {k: item.get(k) for k in keys if item.get(k) not in (None, "")}
+    if out.get("skill_name") or out.get("skill_mode"):
+        return out
+    rt = item.get("reply_to") if isinstance(item.get("reply_to"), dict) else {}
+    return {k: rt.get(k) for k in keys if rt.get(k) not in (None, "")}
+
+
+def entry_skill_line(item, kind_hint: str = "") -> str:
+    """软件消息里直接显示命中的 skill；未命中时明确写未命中。"""
+    if not isinstance(item, dict):
+        return ""
+    if item.get("host_echo") or item.get("host_reply"):
+        return ""
+    rt = item.get("reply_to") if isinstance(item.get("reply_to"), dict) else {}
+    kind = str(kind_hint or rt.get("type") or item.get("type") or "")
+    if kind not in ("add", "ask"):
+        return ""
+    fields = entry_skill_fields(item)
+    name = str(fields.get("skill_name") or "").strip()
+    if not name:
+        return "命中技能：未命中（按原始需求发送）"
+    mode = str(fields.get("skill_mode") or "").strip()
+    if mode == "auto":
+        src = str(fields.get("skill_source") or "local")
+        prefix = "命中技能：自动识别" if src == "local" else ("命中技能：联网复核" if src == "network" else "命中技能：本地回退")
+    elif mode == "manual":
+        prefix = "命中技能：手动指定"
+    else:
+        prefix = "命中技能"
+    grp = str(fields.get("skill_group") or "").strip()
+    line = f"{prefix} → {grp + ' / ' if grp else ''}{name}"
+    reason = str(fields.get("skill_reason") or "").strip()
+    if reason:
+        line += f"（{reason}）"
+    return line
 
 
 def latest_context_task_progress(pending: list, replies: list) -> tuple[str, str]:
@@ -11063,16 +11170,9 @@ class SideQueueApp(tk.Tk):
                 self.msg.insert("end", f"● {label}", kind_tag)
                 self.msg.insert("end", f"   {state_line}", state_tag)
                 self.msg.insert("end", "\n")
-                skill_name = str(item.get("skill_name") or "").strip() if isinstance(item, dict) else ""
-                skill_group = str(item.get("skill_group") or "").strip() if isinstance(item, dict) else ""
-                skill_mode = str(item.get("skill_mode") or "").strip() if isinstance(item, dict) else ""
-                skill_reason = str(item.get("skill_reason") or "").strip() if isinstance(item, dict) else ""
-                if skill_name and kind in ("add", "ask"):
-                    tagtxt = "自动技能" if skill_mode == "auto" else "使用技能"
-                    line = f"{tagtxt}：{skill_group + ' / ' if skill_group else ''}{skill_name}"
-                    if skill_reason:
-                        line += f"（{skill_reason}）"
-                    self.msg.insert("end", line + "\n", "state_reply")
+                skill_line = entry_skill_line(item, kind if kind in ("add", "ask") else "")
+                if skill_line:
+                    self.msg.insert("end", skill_line + "\n", "state_reply")
                 if state == "reply":
                     for bi, (btag, btxt) in enumerate(reply_display_lines(item)):
                         if bi:

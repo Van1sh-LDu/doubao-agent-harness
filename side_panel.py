@@ -329,6 +329,7 @@ def apply_theme_palette(mode="light") -> str:
 ACTIVE_STATUS_LABELS = {"进行中", "已暂停", "等待中"}
 
 SESSION_ACTIVE_WINDOW = 3600.0    # 初次自动识别的回看窗口：workspace 文件最近活跃过就认为该对话仍在运行
+LIVE_ACTIVITY_WINDOW = 120.0      # 最近 2 分钟内有真实会话文件写入：优先判定为正在运行任务的 Agent
 AUTO_STICKY_GRACE = 600.0         # 自动识别已启动后台监听后：监听心跳新鲜则任务视为持续运行，不因长任务无文件更新而误停
 AUTO_SESSION_PREFIX = "auto_session_"
 ROLE_AGENT_NAMES = {
@@ -754,6 +755,46 @@ def _context_freshness(entry: dict) -> float:
     return 0.0
 
 
+def _context_probe_age(entry: dict, now: float | None = None) -> float | None:
+    """真实会话文件（trajectory/assignment/board）最近写入距今秒数；没有探测数据返回 None。"""
+    if not isinstance(entry, dict):
+        return None
+    pm = entry.get("_probe_mtime")
+    if isinstance(pm, (int, float)) and not isinstance(pm, bool) and pm > 0:
+        now = time.time() if now is None else now
+        return max(0.0, float(now) - float(pm))
+    return None
+
+
+def _context_is_running(entry: dict, now: float | None = None) -> bool:
+    """是否正在运行任务：真实会话文件近期有写入优先；否则心跳新鲜且阶段为 active。"""
+    if not isinstance(entry, dict):
+        return False
+    p_age = _context_probe_age(entry, now)
+    if p_age is not None:
+        return p_age <= LIVE_ACTIVITY_WINDOW
+    age = entry.get("_age")
+    return (isinstance(age, (int, float)) and age <= CONTEXT_TTL
+            and _context_phase(entry) == "active")
+
+
+def pick_hot_running_context(entries: list[dict], now: float | None = None,
+                             window: float = LIVE_ACTIVITY_WINDOW) -> dict | None:
+    """只挑真实会话文件最近仍在写入的 Agent（正在运行任务），多个时取最新写入者。"""
+    now = time.time() if now is None else now
+    cands = []
+    for e in entries or []:
+        if not isinstance(e, dict):
+            continue
+        p_age = _context_probe_age(e, now)
+        if p_age is not None and p_age <= window:
+            cands.append((e, p_age))
+    if not cands:
+        return None
+    cands.sort(key=lambda pair: (pair[1], -_context_freshness(pair[0])))
+    return cands[0][0]
+
+
 def queue_item_matches_bound(item, bound: dict) -> bool:
     """判断队列条目是否属于当前绑定的运行中任务（用于本地停止追加时撤回尚未并入的消息）。"""
     if not isinstance(item, dict) or not isinstance(bound, dict) or not bound:
@@ -1170,6 +1211,21 @@ def load_contexts(path: Path | None = None) -> tuple[list[dict], dict]:
         for field in ("agent", "thread", "conversation", "task"):
             if not prev.get(field) and entry.get(field):
                 prev[field] = entry[field]
+        dp = entry.get("_probe_mtime")
+        pp = prev.get("_probe_mtime")
+        dd = dp if isinstance(dp, (int, float)) and not isinstance(dp, bool) else None
+        pd = pp if isinstance(pp, (int, float)) and not isinstance(pp, bool) else None
+        if dd is not None and (pd is None or dd > pd):
+            prev["_probe_mtime"] = dd
+            for field in ("agent", "thread", "conversation", "task"):
+                if entry.get(field):
+                    prev[field] = entry[field]
+            if entry.get("_discovered"):
+                prev["_discovered"] = True
+            e_hb = entry.get("_hb")
+            if isinstance(e_hb, (int, float)) and not isinstance(e_hb, bool) and e_hb > float(prev.get("_hb") or 0.0):
+                prev["_hb"] = float(e_hb)
+                prev["_age"] = entry.get("_age")
     return list(entries.values()), pointer
 
 
@@ -1475,29 +1531,30 @@ def pick_context_for_title(entries: list[dict], title: str | None,
 
 
 def pick_active_context(entries: list[dict], pointer: dict | None = None, ttl: int = CONTEXT_TTL) -> dict | None:
-    """自动选出当前活跃 Agent：显式指针 → active 标记 → 最新心跳（活跃优先）。"""
+    """自动选出当前正在运行的 Agent：真实文件活跃者优先 → 显式指针 → 最新真实活跃/心跳。"""
     if not entries:
         return None
+    now = time.time()
     pointer = pointer or {}
+    running = [e for e in entries if _context_is_running(e, now)]
     fresh = [e for e in entries if isinstance(e.get("_age"), (int, float)) and e["_age"] <= ttl]
+    pool = running or fresh or entries
 
-    def newest(pool):
-        return max(pool, key=lambda e: (
-            1 if _context_phase(e) == "active" else 0, _context_freshness(e), e.get("_hb", 0.0)
+    def newest(pool_items):
+        return max(pool_items, key=lambda e: (
+            1 if _context_is_running(e, now) else 0,
+            1 if _context_phase(e) == "active" else 0,
+            _context_freshness(e), e.get("_hb", 0.0),
         ))
 
     target_id = str(pointer.get("active_agent_id") or "").strip()
     target_name = str(pointer.get("active_agent") or "").strip()
     if target_id or target_name:
-        for e in fresh:
+        for e in pool:
             if target_id and str(e.get("agent_id") or "").strip() == target_id:
                 return e
             if not target_id and target_name and str(e.get("agent") or "").strip() == target_name:
                 return e
-    marked = [e for e in fresh if e.get("active") is True]
-    if marked:
-        return newest(marked)
-    pool = fresh if fresh else entries
     return newest(pool)
 
 
@@ -7460,30 +7517,33 @@ class SideQueueApp(tk.Tk):
                     pass
 
     def _apply_session_liveness(self, entry: dict, now: float) -> None:
-        """把真正活跃的豆包会话上下文提升为运行中（不依赖 Agent 手工重写 side_context）。"""
+        """用真实会话文件写入时间校准运行状态，避免旧会话靠自刷新心跳一直显示“进行中”。"""
+        probe = probe_session_activity(entry, now)
+        p_age = probe.get("age") if isinstance(probe, dict) else None
+        if isinstance(p_age, (int, float)):
+            pm = probe.get("mtime")
+            if isinstance(pm, (int, float)):
+                entry["_probe_mtime"] = max(float(entry.get("_probe_mtime") or 0.0), float(pm))
         if entry.get("auto_session"):
             entry["_auto_session"] = True
-            probe = probe_session_activity(entry, now)
-            if probe:
-                entry["_probe_mtime"] = max(
-                    float(entry.get("_probe_mtime") or 0.0), float(probe.get("mtime") or 0.0)
-                )
-            try:
-                entry_hb = float(entry.get("_hb") or entry.get("heartbeat") or 0.0)
-            except (TypeError, ValueError):
-                entry_hb = 0.0
-            hb_fresh = (now - entry_hb) <= AUTO_STICKY_GRACE
-            recent = bool(probe and probe["age"] <= SESSION_ACTIVE_WINDOW)
-            if hb_fresh or recent:
+            if isinstance(p_age, (int, float)) and p_age <= AUTO_STICKY_GRACE:
                 entry["status"] = "running"
                 entry["_hb"] = now
                 entry["_age"] = 0.0
+            else:
+                entry["status"] = "idle"
+                entry["_age"] = max(float(entry.get("_age") or 0.0), CONTEXT_TTL + 1.0)
+            return
+        raw_status = str(entry.get("status") or "").strip().lower()
+        if (raw_status in ("running", "in_progress", "working", "进行中", "执行中")
+                and isinstance(p_age, (int, float)) and p_age > AUTO_STICKY_GRACE):
+            entry["status"] = "idle"
+            entry["_age"] = max(float(entry.get("_age") or 0.0), CONTEXT_TTL + 1.0)
             return
         if _context_phase(entry) == "active":
             age = entry.get("_age")
             if isinstance(age, (int, float)) and age <= CONTEXT_TTL:
                 return
-        probe = probe_session_activity(entry, now)
         if not probe or probe["age"] > SESSION_ACTIVE_WINDOW:
             return
         if probe.get("trigger_mtime", probe["mtime"]) <= (entry.get("_hb") or 0.0) + 1.0:
@@ -7501,6 +7561,21 @@ class SideQueueApp(tk.Tk):
     def _invalidate_context_cache(self) -> None:
         self._ctx_cache = None
         self._ctx_cache_at = 0.0
+
+    def _load_live_contexts(self, now: float | None = None) -> tuple[list[dict], dict]:
+        """清理过期自动上下文并应用真实会话活跃度，供绑定、刷新和下拉菜单共用同一份结果。"""
+        now = time.time() if now is None else now
+        self._prune_auto_session_contexts(now)
+        try:
+            entries, pointer = load_contexts()
+        except Exception:
+            entries, pointer = [], {}
+        for entry in entries:
+            try:
+                self._apply_session_liveness(entry, now)
+            except Exception:
+                pass
+        return entries, pointer
 
     def _resolve_context(self, force: bool = False) -> dict:
         now = time.time()
@@ -7521,16 +7596,7 @@ class SideQueueApp(tk.Tk):
         else:
             alive, count = doubao_process_alive()
             software = {"alive": alive, "window": False, "minimized": False, "count": count, "title": ""}
-        self._prune_auto_session_contexts(now)
-        try:
-            entries, pointer = load_contexts()
-        except Exception:
-            entries, pointer = [], {}
-        for entry in entries:
-            try:
-                self._apply_session_liveness(entry, now)
-            except Exception:
-                pass
+        entries, pointer = self._load_live_contexts(now)
         ctx = None
         match_mode = "none"
         manual_key = getattr(self, "_manual_agent_key", None)
@@ -7550,13 +7616,23 @@ class SideQueueApp(tk.Tk):
                     ctx = entry
                     match_mode = "manual"
                     break
+        title_ctx = pick_context_for_title(entries, title, pointer) if title else None
+        title_running = bool(title_ctx and _context_is_running(title_ctx, now))
+        hot_ctx = pick_hot_running_context(entries, now)
         if ctx is None:
             # 强制绑定只对点击“刷新识别”时的那个对话标题有效；对话一切换就自动回退并自动匹配新对话
             if forced_key:
                 self._forced_bind_key = None
                 self._forced_title = None
-            ctx = pick_context_for_title(entries, title, pointer)
-            if ctx is not None:
+            # 当前窗口对话未登记或已没在跑任务时，自动匹配真实正在运行任务的 Agent
+            if title_ctx is not None and (title_running or hot_ctx is None or _context_key(hot_ctx) == _context_key(title_ctx)):
+                ctx = title_ctx
+                match_mode = "title"
+            elif hot_ctx is not None:
+                ctx = hot_ctx
+                match_mode = "auto"
+            elif title_ctx is not None:
+                ctx = title_ctx
                 match_mode = "title"
             else:
                 # 窗口标题偶尔读取为空（切换/最小化瞬间）时保持上一个活跃目标，避免监听来回重启
@@ -7583,6 +7659,7 @@ class SideQueueApp(tk.Tk):
             "doubao": doubao, "title": title or None, "raw_title": raw_title,
             "software": software, "match_mode": match_mode,
             "ctx": ctx, "bound": bound, "fresh": fresh, "mismatch": mismatch, "agents": entries,
+            "title_registered": title_ctx is not None, "title_running": title_running,
         }
         self._ctx_cache = result
         self._ctx_cache_at = time.time()
@@ -8591,60 +8668,48 @@ class SideQueueApp(tk.Tk):
             pass
 
     def _refresh_identify(self, _event=None):
-        """按当前豆包工作对话重新匹配 Agent 上下文，并立即切换后台直插监听目标。"""
+        """按当前豆包窗口对话 + 真实会话活跃度重新匹配 Agent，并立即切换后台直插监听目标。"""
         self.refresh_from_disk(force=True)
         self._manual_agent_key = None
         doubao = find_doubao_window()
         title = str((doubao or {}).get("conversation") or "").strip()
         raw_title = str((doubao or {}).get("title") or "").strip()
-        try:
-            entries, pointer = load_contexts()
-        except Exception:
-            entries, pointer = [], {}
-        chosen = pick_context_for_title(entries, title, pointer) if title else None
-        fallback = None
-        if chosen is None:
-            cand = pick_active_context(entries, pointer)
-            if cand is not None:
-                age = cand.get("_age")
-                cand_fresh = isinstance(age, (int, float)) and age <= CONTEXT_TTL
-                if cand_fresh and self._status_display(cand, True)[0] in ACTIVE_STATUS_LABELS:
-                    fallback = cand
-        if chosen is not None:
-            self._forced_bind_key = _context_key(chosen)
-            self._forced_title = title
-        else:
-            self._forced_bind_key = None
-            self._forced_title = None
+        self._forced_bind_key = None
+        self._forced_title = None
         self._active_agent_key = None
         self._invalidate_context_cache()
         self._update_context_bar(force=True)
-        bound = (self._ctx_state or {}).get("bound") or {}
-        sw_info = (self._ctx_state or {}).get("software") or {}
-        if chosen is not None:
+        state = self._ctx_state or {}
+        bound = state.get("bound") or {}
+        sw_info = state.get("software") or {}
+        if bound:
+            mode = str(state.get("match_mode") or "")
             agent = str(bound.get("agent") or bound.get("agent_id") or "未知").strip()
-            status_text = self._status_display(bound, bool((self._ctx_state or {}).get("fresh")))[0]
-            self._set_status(f"已刷新识别：豆包电脑版 · 对话“{_short(title, 18)}” · {agent} · {status_text}")
+            disp = agent_display_title(bound)
+            status_text = self._status_display(bound, bool(state.get("fresh")))[0]
+            if mode == "title":
+                self._forced_bind_key = _context_key(bound)
+                self._forced_title = title
+                self._set_status(f"已刷新识别：豆包电脑版 · 对话“{_short(title, 18)}” · {agent} · {status_text}")
+            elif mode == "auto":
+                if status_text in ACTIVE_STATUS_LABELS:
+                    window_note = ""
+                    if title and (not state.get("title_registered") or not state.get("title_running")):
+                        window_note = f" · 当前窗口“{_short(title, 14)}”未在运行"
+                    self._set_status(f"已自动识别运行中 Agent：{disp}（{agent}）· {status_text}{window_note}")
+                elif title:
+                    self._set_status(f"已识别当前对话“{_short(title, 18)}” · 暂无运行任务 · 可直接输入")
+                else:
+                    self._set_status(f"已刷新识别：{disp} · {agent} · {status_text}")
+            else:
+                self._set_status(f"已刷新识别：{disp} · {agent} · {status_text}")
         elif not title:
             if sw_info.get("alive"):
                 self._set_status(f"豆包软件已识别，但未找到豆包窗口（标题“{_short(raw_title or '空', 12)}”），按活跃 Agent 显示", error=True)
             else:
                 self._set_status("未找到豆包窗口，无法刷新识别当前对话", error=True)
-        elif fallback is not None:
-            agent = str(fallback.get("agent") or fallback.get("agent_id") or "未知").strip()
-            status_text = self._status_display(fallback, True)[0]
-            self._set_status(
-                f"已刷新识别：当前豆包对话“{_short(title, 18)}”未登记，按运行中上下文匹配 {agent} · {status_text}"
-            )
         else:
-            recent = (self._ctx_state or {}).get("bound") or {}
-            recent_name = str(recent.get("agent") or recent.get("agent_id") or "").strip()
-            if recent_name:
-                self._set_status(
-                    f"已识别当前对话“{_short(title, 18)}” · 暂无运行任务（最近 Agent：{recent_name}）· 可直接输入"
-                )
-            else:
-                self._set_status(f"已识别当前对话“{_short(title, 18)}” · 暂无运行任务 · 可直接输入")
+            self._set_status(f"已识别当前对话“{_short(title, 18)}” · 暂无运行任务 · 可直接输入")
         return "break"
 
     def _update_target_btn(self, state: dict | None = None) -> None:
@@ -8678,8 +8743,9 @@ class SideQueueApp(tk.Tk):
                     return "break"
             except Exception:
                 pass
+        now = time.time()
         try:
-            entries, pointer = load_contexts()
+            entries, pointer = self._load_live_contexts(now)
         except Exception:
             entries, pointer = [], {}
         popup = PopupMenu(self, self.target_btn, width=360)
@@ -8694,8 +8760,10 @@ class SideQueueApp(tk.Tk):
         ordered = sorted(
             entries,
             key=lambda e: (
+                1 if _context_is_running(e, now) else 0,
                 1 if _context_phase(e) == "active" else 0,
                 1 if isinstance(e.get("_age"), (int, float)) and e["_age"] <= CONTEXT_TTL else 0,
+                _context_freshness(e),
                 e.get("_hb", 0.0),
             ),
             reverse=True,
@@ -8703,8 +8771,7 @@ class SideQueueApp(tk.Tk):
         for e in ordered:
             key = _context_key(e)
             name = agent_display_title(e)
-            age = e.get("_age")
-            fresh = isinstance(age, (int, float)) and age <= CONTEXT_TTL
+            fresh = _context_is_running(e, now)
             status_text = self._status_display(e, fresh)[0]
             popup.add_row(
                 name, action=lambda k=key: self._select_agent(k),

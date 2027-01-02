@@ -452,6 +452,74 @@ INJECT_HOST = "127.0.0.1"
 INJECT_PORT = 47831
 INJECT_DEV_MODE = str(os.environ.get("AH_INJECT_DEV") or "").strip() in ("1", "true", "TRUE", "yes")
 _INJECT_BRIDGE: "InjectBridgeServer | None" = None
+INJECT_TRAJ_TAIL_BYTES = 1024 * 1024
+
+
+def _inject_target_trajectory(item: dict) -> Path | None:
+    """返回该追加消息绑定的目标任务 trajectory.jsonl；无法定位时返回 None。"""
+    item = item if isinstance(item, dict) else {}
+    thread = str(item.get("thread") or "").strip()
+    aid = str(item.get("agent_id") or "").strip()
+    if not thread or not aid:
+        return None
+    root = sessions_root()
+    if not root:
+        return None
+    path = root / thread / "agents" / aid / "system" / "trajectory.jsonl"
+    try:
+        return path if path.is_file() else None
+    except OSError:
+        return None
+
+
+def _read_tail_text(path: Path, max_bytes: int = INJECT_TRAJ_TAIL_BYTES) -> str:
+    try:
+        size = path.stat().st_size
+        with open(path, "rb") as fh:
+            if size > max_bytes:
+                fh.seek(size - max_bytes)
+            return fh.read().decode("utf-8", "ignore")
+    except OSError:
+        return ""
+
+
+def _iter_trajectory_tail_objects(path: Path, max_bytes: int = INJECT_TRAJ_TAIL_BYTES):
+    tail = _read_tail_text(path, max_bytes)
+    if not tail:
+        return
+    for line in tail.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            obj = json.loads(line)
+        except Exception:
+            continue
+        if isinstance(obj, dict):
+            yield obj
+
+
+def target_context_has_msg(thread: str, agent_id: str, msg_id: str) -> bool:
+    """目标任务 trajectory 中是否已出现该追加编号：证明消息真的进入了目标任务上下文。"""
+    if not thread or not agent_id or not msg_id:
+        return False
+    path = _inject_target_trajectory({"thread": thread, "agent_id": agent_id})
+    if path is None:
+        return False
+    marker = f"【实时并入编号】{msg_id}"
+    head = "【用户追加要求（侧窗实时并入"
+    tail_mark = "【用户追加要求结束】"
+    for obj in _iter_trajectory_tail_objects(path):
+        if str(obj.get("role") or "") != "tool":
+            continue
+        content = str(obj.get("content") or "")
+        if marker not in content:
+            continue
+        start = content.find(head)
+        end = content.rfind(tail_mark)
+        if start >= 0 and end > start and f"msg_id={msg_id}" in content[start:end]:
+            return True
+    return False
 
 
 class InjectBridgeServer:
@@ -472,6 +540,10 @@ class InjectBridgeServer:
         self._httpd = None
         self._thread = None
         self._last_error = ""
+        self._last_blocked: dict = {}
+        self._last_pull: dict = {}
+        self._recent_pulls: list[dict] = []
+        self._sandbox_routes: dict[str, dict] = {}
 
     def start(self) -> bool:
         if self._httpd is not None:
@@ -587,18 +659,161 @@ class InjectBridgeServer:
         self.push_event({"type": "queued", "msg_id": mid, "pending": n})
         return {"ok": True, "pending": n, "msg_id": mid}
 
+    @staticmethod
+    def _find_session_for_tcids(tcids: set[str]) -> tuple[str, str, str] | None:
+        """在最近活跃的会话轨迹中查找某个工具调用 ID，返回 (thread, agent_id, tcid)。"""
+        if not tcids:
+            return None
+        root = sessions_root()
+        if root is None:
+            return None
+        cutoff = time.time() - 1200
+        try:
+            trajs = list(root.glob("*/agents/*/system/trajectory.jsonl"))
+        except OSError:
+            return None
+        for traj in trajs:
+            try:
+                if traj.stat().st_mtime < cutoff:
+                    continue
+            except OSError:
+                continue
+            try:
+                rel = traj.relative_to(root).parts
+                thread = rel[0]
+                agent_id = rel[2] if len(rel) >= 5 and rel[1] == "agents" else ""
+            except Exception:
+                continue
+            if not thread or not agent_id:
+                continue
+            for obj in _iter_trajectory_tail_objects(traj, 512 * 1024):
+                if str(obj.get("role") or "") != "assistant":
+                    continue
+                for tc in obj.get("tool_calls") or []:
+                    if not isinstance(tc, dict):
+                        continue
+                    cid = str(tc.get("id") or "")
+                    if cid and cid in tcids:
+                        return (thread, agent_id, cid)
+        return None
+
+    def _resolve_sandbox_route(self, meta: dict) -> dict | None:
+        """把本次工具调用的 sandbox_id 映射到目标任务：sandbox_id 在同一任务内稳定，跨任务不同。"""
+        sid = str((meta or {}).get("sandbox_id") or "").strip()
+        if not sid:
+            return None
+        route = self._sandbox_routes.get(sid)
+        if route:
+            return route
+        tcids = {str(x.get("tool_call_id") or "") for x in self._recent_pulls
+                 if str(x.get("sandbox_id") or "") == sid}
+        tcids.discard("")
+        if not tcids:
+            return None
+        found = self._find_session_for_tcids(tcids)
+        if not found:
+            return None
+        route = {"thread": found[0], "agent_id": found[1],
+                 "learned_at": time.time(), "via_tcid": found[2]}
+        self._sandbox_routes[sid] = route
+        return route
+
+    def _caller_matches_target(self, item: dict, meta: dict) -> bool:
+        """只允许目标任务自己的工具回传拉取追加要求，禁止其他运行中任务串投。
+
+        首选 sandbox_id 路由：工具调用到达时 sandbox_id 立即可用，而 trajectory.jsonl
+        落盘有数秒延迟。先用同一 sandbox 最近出现过的 tool_call_id 在活跃会话轨迹中
+        学会 sandbox_id → (thread, agent_id) 的映射，再按目标线程精确放行。
+        尚未学会映射且当前 tool_call_id 也未落盘时先扣住，绝不广播给所有任务。
+        旧数据或测试没有 thread/agent_id 或轨迹文件时沿用原行为。
+        """
+        path = _inject_target_trajectory(item)
+        if path is None:
+            return True
+        target_thread = str((item or {}).get("thread") or "").strip()
+        target_agent = str((item or {}).get("agent_id") or "").strip()
+        sid = str((meta or {}).get("sandbox_id") or "").strip()
+        if sid:
+            route = self._resolve_sandbox_route(meta)
+            if route is not None:
+                if str(route.get("thread") or "") != target_thread:
+                    return False
+                if target_agent and str(route.get("agent_id") or "") != target_agent:
+                    return False
+                return True
+        tcid = str((meta or {}).get("tool_call_id") or "").strip()
+        if not tcid:
+            return False
+        # 兜底：当前 tool_call_id 已写入目标会话轨迹时也可直接确认
+        for obj in _iter_trajectory_tail_objects(path):
+            if str(obj.get("role") or "") != "assistant":
+                continue
+            for tc in obj.get("tool_calls") or []:
+                if isinstance(tc, dict) and str(tc.get("id") or "") == tcid:
+                    if sid and not target_agent:
+                        pass
+                    return True
+        return False
+
     def take_next(self, meta: dict) -> list[dict]:
         tcid = str((meta or {}).get("tool_call_id") or "")
         now = time.time()
         with self._lock:
-            batch = list(self._pending)
-            self._pending.clear()
+            meta_copy = dict(meta or {})
+            self._recent_pulls.append({
+                "at": now,
+                "tool_call_id": tcid,
+                "tool_name": str(meta_copy.get("tool_name") or ""),
+                "sandbox_id": str(meta_copy.get("sandbox_id") or ""),
+                "via": str(meta_copy.get("via") or ""),
+            })
+            if len(self._recent_pulls) > 80:
+                self._recent_pulls = self._recent_pulls[-80:]
+            pending_all = list(self._pending)
+            matched: list[dict] = []
+            kept: list[dict] = []
+            for rec in pending_all:
+                item = rec.get("item") or {}
+                if self._caller_matches_target(item, meta_copy):
+                    matched.append(rec)
+                else:
+                    kept.append(rec)
+            self._pending = kept
+            batch = list(matched)
+            route = self._resolve_sandbox_route(meta_copy)
+            self._last_pull = {
+                "at": now,
+                "tool_call_id": tcid,
+                "tool_name": str(meta_copy.get("tool_name") or ""),
+                "sandbox_id": str(meta_copy.get("sandbox_id") or ""),
+                "via": str(meta_copy.get("via") or ""),
+                "resolved_thread": str((route or {}).get("thread") or ""),
+                "resolved_agent": str((route or {}).get("agent_id") or ""),
+                "pending_before": len(pending_all),
+                "matched": len(matched),
+                "kept": len(kept),
+            }
             # 同一工具调用的上传重试：继续附带同一批已取走但尚未确认上传成功的追加要求
             if tcid:
                 for rec in self._served.values():
-                    if str((rec.get("meta") or {}).get("tool_call_id") or "") == tcid and rec not in batch:
-                        batch.append(rec)
+                    if rec in batch:
+                        continue
+                    if str((rec.get("meta") or {}).get("tool_call_id") or "") != tcid:
+                        continue
+                    if not self._caller_matches_target(rec.get("item") or {}, meta):
+                        continue
+                    batch.append(rec)
             if not batch:
+                if kept:
+                    self._last_blocked = {
+                        "at": now,
+                        "tool_call_id": tcid,
+                        "tool_name": str((meta or {}).get("tool_name") or ""),
+                        "sandbox_id": str((meta or {}).get("sandbox_id") or ""),
+                        "via": str((meta or {}).get("via") or ""),
+                        "pending": len(kept),
+                        "targets": [str((x.get("item") or {}).get("thread") or "") for x in kept[:4]],
+                    }
                 return []
             items = []
             for rec in batch:
@@ -643,7 +858,10 @@ class InjectBridgeServer:
             return {"ok": True, "port": self.port, "pending": len(self._pending),
                     "served": len(self._served), "done": len(self._done_ids),
                     "pending_ids": [x["msg_id"] for x in self._pending],
-                    "served_ids": list(self._served.keys()), "last_error": self._last_error}
+                    "served_ids": list(self._served.keys()), "last_error": self._last_error,
+                    "last_blocked": dict(self._last_blocked), "last_pull": dict(self._last_pull),
+                    "sandbox_routes": {k: {"thread": v.get("thread"), "agent_id": v.get("agent_id")}
+                                       for k, v in list(self._sandbox_routes.items())[-8:]}}
 
     def requeue(self, msg_id: str, prompt: str, item: dict | None = None) -> bool:
         """宿主超时未回写时把已送达消息重新放回实时通道，确保下一次工具回传再次携带。"""
@@ -931,7 +1149,10 @@ def latest_context_task_progress(pending: list, replies: list) -> tuple[str, str
                 break
     if echoed:
         step = "宿主已复述并回写四步"
-    elif str(obj.get("delivered_via") or "") in ("tool_result_inject", "bg_steer", "steer"):
+    elif str(obj.get("delivered_via") or "") == "tool_result_inject":
+        step = ("已实时并入任务 · 等待四步回写" if obj.get("context_verified")
+                else "已随工具回传上传 · 等待进入任务上下文")
+    elif str(obj.get("delivered_via") or "") in ("bg_steer", "steer"):
         step = "已实时并入任务 · 等待四步回写"
     else:
         step = "已送达 · 等待并入"
@@ -1017,6 +1238,11 @@ def latest_delivery_status(pending: list, replies: list, activity_mtime: float =
             stage_text = "已开始执行"
         return {"stage": 3, "started": True, "echoed": echoed, "msg_id": latest_mid,
                 "stage_text": stage_text, "short_line": short_line, "detail_line": detail_line}
+    if via == "tool_result_inject" and not obj.get("context_verified"):
+        return {"stage": 1, "started": False, "echoed": False, "msg_id": latest_mid,
+                "stage_text": "工具回传已上传 · 等待进入任务上下文",
+                "short_line": "投递 收到✓ 待入上下文",
+                "detail_line": "投递进度：豆包已收到 ✓ · 已随工具回传上传 · 等待进入当前任务上下文"}
     if via in ("tool_result_inject", "bg_steer", "steer", "direct"):
         return {"stage": 2, "started": False, "echoed": False, "msg_id": latest_mid,
                 "stage_text": "已并入当前任务 · 等待开始执行",
@@ -6588,6 +6814,7 @@ class SideQueueApp(tk.Tk):
         self._set_placeholder()
         self.input.bind("<KeyPress>", self._on_input_key)
         self.input.bind("<Button-1>", self._on_input_click_text)
+        self.input.bind("<Button-3>", self._on_input_menu)
         self.input.bind("<FocusIn>", self._on_input_focus_in)
         self.input.bind("<FocusOut>", self._on_input_focus_out)
         for _seq in ("<Control-v>", "<Control-V>", "<Shift-Insert>"):
@@ -8117,6 +8344,13 @@ class SideQueueApp(tk.Tk):
             return rid == "rep-" + mid or bool(rt)
 
         already = any(_is_delivery_receipt(r) for r in replies)
+        ctx_verified = False
+        if injected:
+            try:
+                ctx_verified = target_context_has_msg(
+                    str(item.get("thread") or ""), str(item.get("agent_id") or ""), mid)
+            except Exception:
+                ctx_verified = False
         if not already:
             if injected:
                 note = ("已随当前任务的工具回传实时并入（未发送新消息、未暂停、未中断、未重启）；"
@@ -8143,6 +8377,8 @@ class SideQueueApp(tk.Tk):
                 "harness_required": True, "delivered_via": via,
                 "delivery_reason": reason, "steered": steered, "injected": injected,
                 "inject_tool": str((res or {}).get("tool_name") or ""), "host_echo": False,
+                "context_verified": ctx_verified,
+                "context_verified_at": now if ctx_verified else 0.0,
                 **skill_meta, **image_meta,
             }
             replies.append(reply)
@@ -8222,17 +8458,34 @@ class SideQueueApp(tk.Tk):
         except Exception:
             return 0
         retried = 0
+        verified_changed = False
         for r in replies:
             if not isinstance(r, dict):
                 continue
             rid = str(r.get("id") or "")
-            if not rid.startswith("rep-") or r.get("host_echo") or r.get("host_reply") or r.get("echoed"):
-                continue
-            if str(r.get("delivered_via") or "") not in ("tool_result_inject", "bg_steer", "steer"):
+            if not rid.startswith("rep-"):
                 continue
             rt = r.get("reply_to") if isinstance(r.get("reply_to"), dict) else {}
             mid = str(rt.get("msg_id") or rid[4:])
-            if not mid or mid in echoed_ids:
+            if not mid:
+                continue
+            via = str(r.get("delivered_via") or "")
+            thread = str(r.get("thread") or rt.get("thread") or "").strip()
+            agent_id = str(r.get("agent_id") or rt.get("agent_id") or "").strip()
+            if (via == "tool_result_inject" and not r.get("context_verified")
+                    and thread and agent_id
+                    and target_context_has_msg(thread, agent_id, mid)):
+                r["context_verified"] = True
+                r["context_verified_at"] = now
+                r["delivery_state"] = "echoed" if r.get("echoed") else "in_context"
+                verified_changed = True
+            if r.get("host_echo") or r.get("host_reply") or r.get("echoed"):
+                continue
+            if r.get("context_verified"):
+                continue
+            if via not in ("tool_result_inject", "bg_steer", "steer"):
+                continue
+            if mid in echoed_ids:
                 continue
             try:
                 ts = float(r.get("ts") or 0)
@@ -8248,11 +8501,20 @@ class SideQueueApp(tk.Tk):
             item = dict((getattr(self, "_inject_items", None) or {}).get(mid) or {})
             if not item:
                 item = {"type": rt.get("type") or "add", "content": rt.get("content") or "",
-                        "msg_id": mid, "images": list(rt.get("images") or [])}
+                        "msg_id": mid, "images": list(rt.get("images") or []),
+                        "target_key": str(r.get("target_key") or rt.get("target_key") or ""),
+                        "thread": thread, "agent_id": agent_id,
+                        "agent": str(r.get("agent") or rt.get("agent") or ""),
+                        "conversation": str(r.get("conversation") or rt.get("conversation") or "")}
                 for k in ("skill_mode", "skill_id", "skill_name", "skill_group", "skill_path",
                           "skill_reason", "skill_confidence", "skill_score", "skill_source"):
                     if r.get(k) not in (None, ""):
                         item[k] = r.get(k)
+            else:
+                if thread and not item.get("thread"):
+                    item["thread"] = thread
+                if agent_id and not item.get("agent_id"):
+                    item["agent_id"] = agent_id
             try:
                 prompt = self._steer_prompt_text(item) if item.get("host_content") else format_bridge_text([item])
             except Exception:
@@ -8265,6 +8527,12 @@ class SideQueueApp(tk.Tk):
                 retried += 1
                 self._steer_notice = ("ok", f"宿主尚未确认，已自动重送实时通道（第 {st['attempts']} 次）· 等待下一步工具回传")
                 self._steer_dirty = True
+        if verified_changed:
+            try:
+                save_replies(replies[-30:])
+                self._replies = replies[-30:]
+            except Exception:
+                pass
         return retried
 
     def _poll_inject_events(self) -> None:
@@ -9059,6 +9327,11 @@ class SideQueueApp(tk.Tk):
         self.input_box.set_border(FOCUS_BORDER)
 
     def _on_input_key(self, event):
+        # Ctrl+Enter 追加 / Ctrl+Shift+Enter 单独提问（Windows Tk：state 0x4=Ctrl，0x1=Shift）
+        if event.keysym in ("Return", "KP_Enter") and (event.state & 0x4):
+            if event.state & 0x1:
+                return self._on_ctrl_shift_enter(event)
+            return self._on_ctrl_enter(event)
         if not self._placeholder_on:
             return None
         if event.keysym in self.NAV_KEYS and not (event.state & 0x4):
@@ -10911,6 +11184,53 @@ class SideQueueApp(tk.Tk):
             pass
 
     # ---------- 右键菜单
+    @staticmethod
+    def _selected_text(widget) -> str:
+        try:
+            if widget.tag_ranges("sel"):
+                return widget.get("sel.first", "sel.last")
+        except Exception:
+            pass
+        return ""
+
+    def _on_input_menu(self, event):
+        """输入框右键：复制/粘贴/全选当前真正选中的文本，不复制整条历史或占位文案。"""
+        menu = tk.Menu(self, tearoff=0, bg=CARD, fg=TEXT, activebackground=BTN_HOVER,
+                       activeforeground=TEXT_BRIGHT, bd=0, relief="flat")
+        selected = self._selected_text(self.input)
+        if selected:
+            menu.add_command(label="复制所选", command=lambda: self._copy_text(selected))
+            menu.add_command(label="剪切", command=lambda: self._cut_input_selection())
+            menu.add_separator()
+        menu.add_command(label="粘贴", command=self._paste_input_from_menu)
+        menu.add_command(label="全选", command=lambda: self._select_all_input())
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+
+    def _paste_input_from_menu(self) -> None:
+        if getattr(self, "_placeholder_on", False):
+            self._clear_placeholder()
+        self._on_input_paste()
+
+    def _cut_input_selection(self) -> None:
+        selected = self._selected_text(self.input)
+        if not selected:
+            return
+        self._copy_text(selected)
+        try:
+            self.input.delete("sel.first", "sel.last")
+        except tk.TclError:
+            pass
+
+    def _select_all_input(self) -> None:
+        try:
+            self.input.tag_add("sel", "1.0", "end-1c")
+            self.input.focus_set()
+        except tk.TclError:
+            pass
+
     def _on_msg_menu(self, event):
         idx = self.msg.index(f"@{event.x},{event.y}")
         target = None
@@ -10926,6 +11246,10 @@ class SideQueueApp(tk.Tk):
         menu = tk.Menu(self, tearoff=0, bg=CARD, fg=TEXT, activebackground=BTN_HOVER,
                        activeforeground=TEXT_BRIGHT, bd=0, relief="flat")
         self._menu = menu
+        selected = self._selected_text(self.msg)
+        if selected:
+            menu.add_command(label="复制所选", command=lambda: self._copy_text(selected))
+            menu.add_separator()
         if target is not None:
             _kind, content = self._normalize(target[0])
             menu.add_command(label="复制这条", command=lambda: self._copy_text(content))

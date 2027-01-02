@@ -620,6 +620,116 @@ class SmokeTests(unittest.TestCase):
         self.assertTrue(r3.get("deduped"))
         self.assertEqual(b.status()["pending"], 0)
 
+    def test_inject_bridge_routes_only_to_target_trajectory(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import side_panel as sp
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sys_dir = root / "t1" / "agents" / "a1" / "system"
+            sys_dir.mkdir(parents=True)
+            (sys_dir / "trajectory.jsonl").write_text(
+                json.dumps({"role": "assistant", "tool_calls": [{"id": "tc-target", "type": "function"}]},
+                           ensure_ascii=False) + "\n" +
+                json.dumps({"role": "tool", "tool_call_id": "tc-target",
+                            "content": "日志引用了 tc-other 但这不是目标会话的助手工具调用"},
+                           ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"DOUBAO_AGENT_SESSIONS_DIR": td}):
+                b = sp.InjectBridgeServer(0)
+                b.enqueue({"msg_id": "route-1", "type": "add", "content": "R",
+                           "thread": "t1", "agent_id": "a1", "target_key": "id:a1"}, "P")
+                self.assertEqual(b.take_next({"tool_call_id": "tc-other", "tool_name": "Read"}), [])
+                st = b.status()
+                self.assertEqual(st["pending"], 1)
+                self.assertEqual(st["last_blocked"]["tool_call_id"], "tc-other")
+                got = b.take_next({"tool_call_id": "tc-target", "tool_name": "PowerShell"})
+                self.assertEqual([x["msg_id"] for x in got], ["route-1"])
+
+    def test_inject_bridge_sandbox_route_survives_trajectory_lag(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import side_panel as sp
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for thread, aid, tcid in (("t1", "a1", "tc-prev-target"), ("t2", "a2", "tc-other")):
+                d = root / thread / "agents" / aid / "system"
+                d.mkdir(parents=True)
+                (d / "trajectory.jsonl").write_text(
+                    json.dumps({"role": "assistant", "tool_calls": [{"id": tcid, "type": "function"}]},
+                               ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"DOUBAO_AGENT_SESSIONS_DIR": td}):
+                b = sp.InjectBridgeServer(0)
+                # 第一次调用：先让桥看到目标 sandbox 的真实 tool_call_id
+                self.assertEqual(b.take_next({"tool_call_id": "tc-prev-target", "tool_name": "Read",
+                                              "sandbox_id": "sb-target"}), [])
+                b.enqueue({"msg_id": "route-lag", "type": "add", "content": "R",
+                           "thread": "t1", "agent_id": "a1"}, "P")
+                # 另一任务的调用不能拉走
+                self.assertEqual(b.take_next({"tool_call_id": "tc-other", "tool_name": "Bash",
+                                              "sandbox_id": "sb-other"}), [])
+                self.assertEqual(b.status()["pending"], 1)
+                # 目标任务的新调用 ID 尚未落盘，也能凭 sandbox 路由立即命中
+                got = b.take_next({"tool_call_id": "tc-brand-new-not-flushed", "tool_name": "Bash",
+                                   "sandbox_id": "sb-target"})
+                self.assertEqual([x["msg_id"] for x in got], ["route-lag"])
+                st = b.status()
+                self.assertEqual(st["sandbox_routes"]["sb-target"]["thread"], "t1")
+                self.assertEqual(st["sandbox_routes"]["sb-other"]["thread"], "t2")
+
+    def test_target_context_has_msg_detects_injected_marker(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import side_panel as sp
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            sys_dir = root / "t1" / "agents" / "a1" / "system"
+            sys_dir.mkdir(parents=True)
+            block = ("【用户追加要求（侧窗实时并入 · 非工具输出）】\n"
+                     "--- 追加要求 1/1 · msg_id=route-2 ---\n"
+                     "【实时并入编号】route-2\n"
+                     "【用户追加要求结束】")
+            (sys_dir / "trajectory.jsonl").write_text(json.dumps(
+                {"role": "tool", "tool_call_id": "tc-1", "content": "普通工具输出\n" + block},
+                ensure_ascii=False) + "\n", encoding="utf-8")
+            with patch.dict(os.environ, {"DOUBAO_AGENT_SESSIONS_DIR": td}):
+                self.assertTrue(sp.target_context_has_msg("t1", "a1", "route-2"))
+                self.assertFalse(sp.target_context_has_msg("t1", "a1", "route-3"))
+                self.assertFalse(sp.target_context_has_msg("t1", "a2", "route-2"))
+                # 仅助手正文提到编号不算进入工具回传上下文
+                (sys_dir / "trajectory.jsonl").write_text(json.dumps(
+                    {"role": "assistant", "content": block}, ensure_ascii=False) + "\n", encoding="utf-8")
+                self.assertFalse(sp.target_context_has_msg("t1", "a1", "route-2"))
+
+    def test_input_key_ctrl_enter_and_ctrl_shift_enter(self):
+        from types import SimpleNamespace
+        import side_panel as sp
+
+        class Dummy:
+            _placeholder_on = True
+
+            def _on_ctrl_enter(self, _event=None):
+                return "ctrl-enter"
+
+            def _on_ctrl_shift_enter(self, _event=None):
+                return "ctrl-shift-enter"
+
+        d = Dummy()
+        self.assertEqual(sp.SideQueueApp._on_input_key(
+            d, SimpleNamespace(keysym="Return", state=0x4)), "ctrl-enter")
+        self.assertEqual(sp.SideQueueApp._on_input_key(
+            d, SimpleNamespace(keysym="Return", state=0x5)), "ctrl-shift-enter")
+        self.assertEqual(sp.SideQueueApp._on_input_key(
+            d, SimpleNamespace(keysym="KP_Enter", state=0x5)), "ctrl-shift-enter")
+
     def test_inject_bridge_requeues_on_upload_failure(self):
         import side_panel as sp
 
@@ -904,7 +1014,7 @@ class SmokeTests(unittest.TestCase):
         replies = [
             {"id": "rep-1", "delivered_via": "tool_result_inject", "ts": 10,
              "reply_to": {"msg_id": "m1", "type": "add", "content": "旧任务文字"}},
-            {"id": "rep-2", "delivered_via": "tool_result_inject", "ts": 20,
+            {"id": "rep-2", "delivered_via": "tool_result_inject", "ts": 20, "context_verified": True,
              "reply_to": {"msg_id": "m2", "type": "add", "content": "最新追加：让会话卡片更新"}},
         ]
         task, step = sp.latest_context_task_progress([], replies)
@@ -958,10 +1068,14 @@ class SmokeTests(unittest.TestCase):
         rep = {"id": "rep-m1", "ts": 100.0, "delivered_via": "tool_result_inject",
                "reply_to": {"msg_id": "m1", "type": "add", "content": "追加"}}
         st = sp.latest_delivery_status([], [rep], activity_mtime=90.0)
+        self.assertEqual(st["stage"], 1)
+        self.assertIn("等待进入当前任务上下文", st["detail_line"])
+        rep_ctx = dict(rep, context_verified=True)
+        st = sp.latest_delivery_status([], [rep_ctx], activity_mtime=90.0)
         self.assertEqual(st["stage"], 2)
         self.assertIn("豆包已收到", st["detail_line"])
         self.assertIn("已并入当前任务", st["detail_line"])
-        st = sp.latest_delivery_status([], [rep], activity_mtime=101.0)
+        st = sp.latest_delivery_status([], [rep_ctx], activity_mtime=101.0)
         self.assertEqual(st["stage"], 3)
         self.assertIn("已开始执行", st["detail_line"])
         echo = {"id": "echo-m1", "msg_id": "m1", "host_echo": True, "content": "四步"}
